@@ -1,0 +1,733 @@
+<?php
+/*
+ * Plugin Name: Deny All Firewall
+ * Version: 1.0.0
+ * Plugin URI: https://webd.uk/deny-all-firewall/
+ * Description: Blocks access to everything except genuine site content using .htaccess
+ * Author: webd.uk
+ * Author URI: https://webd.uk
+ * Text Domain: deny-all-firewall
+ */
+
+
+
+if (!defined('ABSPATH')) {
+    exit('This isn\'t the page you\'re looking for. Move along, move along.');
+}
+
+
+
+if (!class_exists('daf_class')) {
+
+	class daf_class {
+
+        private $black_list;
+
+		function __construct() {
+
+            add_filter('plugin_action_links_' . plugin_basename(__FILE__), array($this, 'daf_add_plugin_settings_link'));
+	        add_action('admin_menu', array($this, 'daf_settings_menu'));
+            $this->black_list = array(
+                '/comments/feed/',
+                '/feed/',
+                '/wp-includes/wlwmanifest.xml',
+                '/wp-json/',
+                '/wp-json/oembed/1.0/embed',
+                '/xmlrpc.php',
+                '/'
+            );
+            add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'));
+
+		}
+
+		function daf_add_plugin_settings_link($links) {
+
+			$settings_link = '<a href="' . $this->daf_home_root() . 'wp-admin/options-general.php?page=daf_settings" title="' . __('Settings', 'deny-all-firewall') . '">' . __('Settings', 'deny-all-firewall') . '</a>';
+			array_unshift( $links, $settings_link );
+			return $links;
+
+		}
+
+		function daf_settings_menu() {
+
+            if (is_admin()) {
+
+    		    add_options_page('Deny All Firewall Settings','Deny All Firewall', 'manage_options', 'daf_settings', array($this, 'daf_settings_page'));
+
+	            add_action('admin_init', array($this, 'daf_register_settings'));
+
+            }
+
+		}
+
+		function daf_settings_page() {
+
+?>
+
+<div>
+<h2><?= __('Deny All Firewall', 'deny-all-firewall'); ?></h2>
+
+<p><?= __('Examining your Wordpress site and generating .htaccess rules ...', 'deny-all-firewall'); ?></p>
+
+<?php
+
+            $htaccess = $this->daf_create_htaccess();
+
+            if ($htaccess) {
+
+                echo '<xmp style="background-color: white; height: 200px; overflow: auto;">'.$htaccess.'</xmp>';
+
+?>
+
+<a class="button" href="?page=daf_settings&amp;daf_inject=true" title="<?= __('Inject Rules', 'deny-all-firewall'); ?>"><?= __('Inject Rules', 'deny-all-firewall'); ?></a>
+<a class="button" href="?page=daf_settings&amp;daf_remove=true" title="<?= __('Remove Rules', 'deny-all-firewall'); ?>"><?= __('Remove Rules', 'deny-all-firewall'); ?></a>
+
+<form action="options.php" method="post">
+<?php
+
+            settings_fields('daf_options');
+            do_settings_sections('daf_settings_sections');
+
+?>
+
+<p class="submit"><input type="submit" name="submit" id="submit" class="button button-primary" value="<?php _e('Save Changes','deny-all-firewall'); ?>"></p>
+
+</form></div>
+
+<?php
+
+			} else {
+
+?>
+
+<p>Nothing found!</p>
+
+<?php
+
+			}
+
+            if (isset($_GET['daf_inject']) && $_GET['daf_inject'] == 'true') {
+
+                if ($this->daf_remove_rules()) {
+
+                    if ($this->daf_inject_rules($htaccess)) {
+
+?>
+
+<p><?= __('New .htaccess rules have been injected.', 'deny-all-firewall'); ?></p>
+
+<?php
+
+                    }
+
+                }
+
+            }
+
+            if (isset($_GET['daf_remove']) && $_GET['daf_remove'] == 'true') {
+
+                if ($this->daf_remove_rules()) {
+
+?>
+
+<p><?= __('htaccess rules have been removed.', 'deny-all-firewall'); ?>.</p>
+
+<?php
+
+                }
+
+            }
+
+		}
+
+        function daf_register_settings() {
+
+        	register_setting(
+        	    'daf_options',
+        	    'daf_options',
+        	    array($this, 'daf_options_validate')
+            );
+            add_settings_section(
+                'daf_firewall_options',
+                __('Firewall Options','deny-all-firewall'),
+                array($this, 'daf_firewall_options_text'),
+                'daf_settings_sections'
+            );
+            add_settings_field(
+                'allow_theme_php_files',
+                __('Theme PHP','deny-all-firewall'),
+                array($this, 'daf_allow_theme_php_files_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
+            );
+            add_settings_field(
+                'allow_plugin_php_files',
+                __('Plugin PHP','deny-all-firewall'),
+                array($this, 'daf_allow_plugin_php_files_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
+            );
+
+        }
+
+        function daf_firewall_options_text() {
+
+?>
+<p><?php _e('These are the options available to configure the firewall ...','deny-all-firewall'); ?></p>
+<?php
+
+        }
+
+        function daf_allow_theme_php_files_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="allow_theme_php_files" name="daf_options[allow_theme_php_files]" type="checkbox" value="1"<?php checked('1', (isset($options['allow_theme_php_files']) && $this->daf_sanitize_boolean($options['allow_theme_php_files']))); ?> />
+Allow PHP files in the active parent and / or child theme directories to be accessible
+<strong>(insecure)</strong>
+<?php
+
+        }
+
+        function daf_allow_plugin_php_files_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="allow_plugin_php_files" name="daf_options[allow_plugin_php_files]" type="checkbox" value="1"<?php checked('1', (isset($options['allow_plugin_php_files']) && $this->daf_sanitize_boolean($options['allow_plugin_php_files']))); ?> />
+Allow PHP files in the plugin directories to be accessible
+<strong>(insecure)</strong>
+<?php
+
+        }
+
+        function daf_options_validate($input) {
+
+            $options = get_option('daf_options');
+
+            if (isset($input['allow_theme_php_files'])) {
+
+        	    $options['allow_theme_php_files'] = $this->daf_sanitize_boolean($input['allow_theme_php_files']);
+
+            } elseif (isset($options['allow_theme_php_files'])) {
+
+                unset($options['allow_theme_php_files']);
+
+            }
+
+            if (isset($input['allow_plugin_php_files'])) {
+
+        	    $options['allow_plugin_php_files'] = $this->daf_sanitize_boolean($input['allow_plugin_php_files']);
+
+            } elseif (isset($options['allow_plugin_php_files'])) {
+
+                unset($options['allow_plugin_php_files']);
+
+            }
+
+            return $options;
+
+        }
+
+		function daf_remove_rules() {
+
+			if (is_writable(get_home_path() . '.htaccess')) {
+
+                copy(get_home_path() . '.htaccess', get_home_path() . '.htaccess_bak');
+
+				$htaccess_rules = explode("\n", implode('', file(get_home_path() . '.htaccess')));
+				$found = false;
+				$blank_line = false;
+				$newdata = '';
+
+				foreach ($htaccess_rules as $htaccess_rule) {
+
+						if ($htaccess_rule == '# BEGIN Deny All Firewall') {
+
+							$found = true;
+
+						}
+
+						if (!$found) {
+
+							$newdata .= "$htaccess_rule\n";
+
+						}
+
+						if ($htaccess_rule == '# END Deny All Firewall') {
+
+							$found = false;
+
+						}
+
+				}
+
+                $newdata = trim($newdata,"\n");
+
+				$f = @fopen(get_home_path() . '.htaccess', 'w');
+				fwrite($f, $newdata);
+
+                return true;
+
+			}
+
+            return false;
+
+		}
+
+		function daf_create_htaccess() {
+
+            $http_url = ((isset($_SERVER['HTTPS']) ? "https" : "http") . '://' . $_SERVER['HTTP_HOST']);
+
+            $all_posts = new WP_Query(array(
+                'post_type'      => 'any',
+                'post_status'    => array('inherit', 'publish'),
+                'posts_per_page' => - 1
+            ));
+
+            foreach ($all_posts->posts as $post) {
+
+                $detected_urls[] = get_permalink($post);
+
+            }
+
+            $all_terms = get_terms(array(
+                'hide_empty' => false
+            ));
+
+            foreach ($all_terms as $term) {
+
+                if (taxonomy_exists($term->taxonomy)) {
+
+                    $detected_urls[] = get_term_link($term);
+
+                }
+
+            }
+
+    		if (class_exists('woocommerce') ) {
+
+                global $woocommerce;
+
+                $checkout_page_url = function_exists('wc_get_cart_url') ? wc_get_checkout_url() : $woocommerce->cart->get_checkout_url();
+                $detected_urls[] = $checkout_page_url . 'order-received/';
+                $detected_urls[] = $checkout_page_url . 'add-payment-method/';
+                $detected_urls[] = $checkout_page_url . 'delete-payment-method/';
+                $detected_urls[] = $checkout_page_url . 'set-default-payment-method/';
+
+                $my_account_page_id = wc_get_page_id('myaccount');
+
+                if ($my_account_page_id) {
+
+                    $my_account_page_url =  get_permalink($my_account_page_id);
+                    $detected_urls[] = $my_account_page_url . 'orders/';
+                    $detected_urls[] = $my_account_page_url . 'downloads/';
+                    $detected_urls[] = $my_account_page_url . 'edit-account/';
+                    $detected_urls[] = $my_account_page_url . 'addresses/';
+                    $detected_urls[] = $my_account_page_url . 'payment-methods/';
+                    $detected_urls[] = $my_account_page_url . 'lost-password/';
+                    $detected_urls[] = $my_account_page_url . 'customer-logout/';
+
+                }
+
+    		}
+
+            if ($detected_urls) {
+
+                foreach($detected_urls as $key => $url) {
+
+                    $parsed_url = parse_url($url);
+
+                    if (isset($parsed_url['port'])) {
+
+                        $reconstructed_host = $parsed_url['host'] . ':' . $parsed_url['port'];
+
+                    } else {
+
+                        $reconstructed_host = $parsed_url['host'];
+
+                    }
+
+                    if ($reconstructed_host != $_SERVER['HTTP_HOST']) {
+
+                        unset($detected_urls[$key]);
+
+                    } else {
+
+                        $detected_urls[$key] = $parsed_url['path'];
+
+                    }
+
+                }
+
+            }
+
+            if (get_option('bwpl_slug')) {
+
+                $detected_urls[] = '/' . get_option('bwpl_slug');
+                $detected_urls[] = '/' . get_option('bwpl_slug') . '/';
+                $detected_urls[] = '/' . get_option('bwpl_slug') . '-wp-login.php';
+
+        	}
+
+            if ($detected_urls) {
+
+                $detected_urls = array_unique($detected_urls);
+                $detected_urls = array_diff($detected_urls, $this->black_list);
+                sort($detected_urls);
+
+                $themes[] = get_stylesheet();
+                $themes[] = get_template();
+                $themes = array_unique($themes);
+
+                $options = get_option('daf_options');
+
+                $htaccess = "# BEGIN Deny All Firewall
+<IfModule mod_rewrite.c>
+RewriteEngine on
+
+# Only allow existing files from the theme directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+
+# Allow from only theme and / or child theme directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
+";
+
+                foreach ($themes as $theme) {
+
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/$theme/\" [NC]
+";
+
+                }
+
+                $htaccess .= "RewriteRule . - [L,F]
+
+# Allow images, css and js from the theme and / or child theme directory
+";
+                foreach ($themes as $theme) {
+
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"^/wp-content/themes/$theme/\" [NC]
+";
+
+                }
+
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_theme_php_files']) && $options['allow_theme_php_files'] ? '|php' : '') . "|png|svg|ttf|woff|woff2)$ [NC] 
+RewriteRule . - [L,F]
+
+# Only allow existing files from the uploads directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+
+# Allow images, videos and pdf from the uploads directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
+RewriteCond %{REQUEST_URI} \"!\.(jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
+RewriteRule . - [L,F]
+
+# Only allow existing files from the plugins directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+
+# Allow images, js and css from the plugins directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
+RewriteRule . - [L,F]
+
+# Only allow existing files from the wp-includes directory
+RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+
+# Allow gif, css and js from the wp-includes directory
+RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
+RewriteRule . - [L,F]
+
+# Only allow existing files or directories from the wp-admin directory
+RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+";
+
+                $logged_in_users = get_users(
+                    array(
+                        'meta_key' => 'session_tokens'
+                    )
+                );
+                $session_ips = array();
+
+                foreach ($logged_in_users as $logged_in_user) {
+
+                    $session_tokens = get_user_meta($logged_in_user->ID, 'session_tokens', true);
+
+                    foreach ($session_tokens as $session_token) {
+
+                        $session_ips[] = $session_token['ip'];
+
+                    }
+
+                }
+
+                if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+
+                    $session_ips[] = $_SERVER['HTTP_X_FORWARDED_FOR'];
+
+                }
+
+                if (isset($_SERVER['REMOTE_ADDR'])) {
+
+                    $session_ips[] = $_SERVER['REMOTE_ADDR'];
+
+                }
+
+                $valid_ips = array();
+
+                foreach ($session_ips as $session_ip) {
+
+                    $ips_to_check = explode(', ', $session_ip);
+
+                    foreach ($ips_to_check as $ip_to_check) {
+
+                        if (rest_is_ip_address($ip_to_check)) {
+
+                            $valid_ips[] = $ip_to_check;
+
+                        }
+
+                    }
+
+                }
+
+                $valid_ips = array_unique($valid_ips);
+                sort($valid_ips);
+
+                $htaccess .= "
+# Allow css, svg, php and js from the wp-admin directory
+RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
+RewriteRule . - [L,F]
+
+# Only allow css, svg and index.php from the wp-admin directory unless logged in
+RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
+";
+
+                foreach ($valid_ips as $valid_ip) {
+
+
+                    $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $valid_ip) . "$\"
+RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $valid_ip) . ",\"
+";
+
+
+                }
+
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|svg)$ [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
+RewriteRule . - [L,F]
+";
+
+                if (!get_option('bwpl_slug')) {
+
+                    $htaccess .= "
+# Allow users to login
+RewriteRule ^wp-login\.php - [L]
+";
+
+                }
+
+                $htaccess .= "
+# Allow the main index.php
+RewriteRule ^index\.php$ - [L]
+
+# Allow directories already dealt with above
+RewriteRule ^wp-content/themes/ - [L]
+RewriteRule ^wp-content/uploads/ - [L]
+RewriteRule ^wp-content/plugins/ - [L]
+RewriteRule ^wp-admin/ - [L]
+RewriteRule ^wp-includes/ - [L]
+
+# Only allow existing files from the wp-content directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . - [L,F]
+
+# Allow css and js from the wp-content directory
+RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
+RewriteRule . - [L,F]
+
+# Allow wp-content already dealt with above
+RewriteRule ^wp-content/ - [L]
+
+# Allow wp-json - NEEDED FOR CONTACT FORM 7
+RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
+
+# Allow existing posts and terms
+";
+
+                foreach($detected_urls as $url) {
+
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^$url$\"
+";
+
+                }
+
+        		if (class_exists('woocommerce') ) {
+
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^wc-api/\"
+";
+
+        		}
+
+                if (isset($checkout_page_url) && $checkout_page_url) {
+
+                    $parsed_url = parse_url($checkout_page_url);
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . $parsed_url['path'] . "order-pay/\"
+";
+
+                }
+
+                if (isset($my_account_page_url) && $my_account_page_url) {
+
+                    $parsed_url = parse_url($my_account_page_url);
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . $parsed_url['path'] . "view-order/\"
+";
+
+                }
+
+                $htaccess .= "
+RewriteRule . - [L,F]
+</IfModule>
+# END Deny All Firewall
+";
+
+                return $htaccess;
+
+            } else {
+
+                return false;
+
+            }
+
+		}
+
+		function daf_inject_rules($htaccess = false) {
+
+			if ($htaccess && is_writable(get_home_path() . '.htaccess')) {
+
+				$htaccess = $htaccess . "\n" . implode('', file(get_home_path() . '.htaccess'));
+
+				$f = @fopen(get_home_path() . '.htaccess', 'w');
+				fwrite($f, $htaccess);
+
+                return true;
+
+			}
+
+            return false;
+
+		}
+
+        function dav_refresh_htaccess_on_login() {
+
+			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
+
+            $ips = array();
+
+            if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+
+                $ips = array_merge(explode(', ', $_SERVER['HTTP_X_FORWARDED_FOR']), $ips);
+
+            }
+
+            if (isset($_SERVER['REMOTE_ADDR'])) {
+
+                $ips = array_merge(explode(', ', $_SERVER['REMOTE_ADDR']), $ips);
+
+            }
+
+            $ip_has_access = true;
+
+            foreach ($ips as &$ip) {
+
+                if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && strpos($current_htaccess, str_replace('.', '\.', $ip)) === false) {
+
+                    $ip_has_access = false;
+
+                }
+
+            }
+
+            if (!$ip_has_access) {
+
+                $htaccess = $this->daf_create_htaccess();
+
+                if ($htaccess) {
+
+                    if ($this->daf_remove_rules()) {
+
+                        $this->daf_inject_rules($htaccess);
+
+                    }
+
+                }
+
+            }
+
+        }
+
+		function daf_home_root() {
+
+			$home_root = parse_url(home_url());
+
+			if (isset($home_root['path'])) {
+
+				$home_root = trailingslashit($home_root['path']);
+
+			} else {
+
+				$home_root = '/';
+
+			}
+
+			return $home_root;
+
+		}
+
+        function daf_sanitize_boolean($input) {
+
+            if (isset($input)) {
+
+                if ($input == true) {
+
+                    return true;
+
+                } else {
+
+                    return false;
+
+                }
+
+            } else {
+
+                    return false;
+
+            }
+
+        }
+
+	}
+
+	$daf = new daf_class();
+
+}
+
+?>

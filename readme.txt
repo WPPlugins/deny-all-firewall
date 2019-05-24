@@ -1,0 +1,36 @@
+=== Deny All Firewall ===
+Contributors: domainsupport
+Donate link: 
+Tags: htaccess, firewall, deny from all
+Requires at least: 4.7.0
+Tested up to: 5.2.1
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Blocks access to everything except genuine site content using .htaccess
+
+== Description ==
+= Deny All Firewall =
+
+This plugin examines your Wordpress installation and allows your to inject rules into your .htaccess file which will completely block access to everything except genuine site content.
+
+This plugin is in its infancy so please contact us through the support forum to let us know about anything that it blocks that it shouldn't do.
+
+== Installation ==
+
+Easily use this plugin to prevent access to everyting except your site's content using the .htaccess file ...
+
+1) Install "Deny All Firewall" automatically or by uploading the ZIP file.
+2) Activate the plugin through the "Plugins" menu in WordPress.
+3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
+
+== Changelog ==
+
+= 1.0.0 =
+* First version of the plugin
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+* First version of the plugin
