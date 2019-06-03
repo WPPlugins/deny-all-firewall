@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.1
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,10 +27,13 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Changelog ==
 
+= 1.0.1 =
+* Bug fixes
+
 = 1.0.0 =
 * First version of the plugin
 
 == Upgrade Notice ==
 
-= 1.0.0 =
-* First version of the plugin
+= 1.0.1 =
+* Bug fixes

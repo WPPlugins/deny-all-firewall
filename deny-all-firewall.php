@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.0
+ * Version: 1.0.1
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -392,7 +392,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Allow from only theme and / or child theme directory
+# Only allow files from theme and / or child theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 ";
 
@@ -422,9 +422,9 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Allow images, videos and pdf from the uploads directory
+# Only allow images, videos and pdf from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
-RewriteCond %{REQUEST_URI} \"!\.(jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
+RewriteCond %{REQUEST_URI} \"!\.(ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
 RewriteRule . - [L,F]
 
 # Only allow existing files from the plugins directory
@@ -432,7 +432,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Allow images, js and css from the plugins directory
+# Only allow images, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
 RewriteRule . - [L,F]
@@ -442,7 +442,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Allow gif, css and js from the wp-includes directory
+# Only allow gif, css and js from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
 RewriteRule . - [L,F]
@@ -452,6 +452,15 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
+
+# Only allow css, svg, php and js from the wp-admin directory
+RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
+RewriteRule . - [L,F]
+
+# Only allow css, svg and index.php from the wp-admin directory unless logged in or local
+RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 ";
 
                 $logged_in_users = get_users(
@@ -473,61 +482,25 @@ RewriteRule . - [L,F]
 
                 }
 
-                if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-
-                    $session_ips[] = $_SERVER['HTTP_X_FORWARDED_FOR'];
-
-                }
-
                 if (isset($_SERVER['REMOTE_ADDR'])) {
 
                     $session_ips[] = $_SERVER['REMOTE_ADDR'];
 
                 }
 
-                $valid_ips = array();
+                $session_ips = array_unique($session_ips);
+                sort($session_ips);
 
                 foreach ($session_ips as $session_ip) {
 
-                    $ips_to_check = explode(', ', $session_ip);
 
-                    foreach ($ips_to_check as $ip_to_check) {
-
-                        if (rest_is_ip_address($ip_to_check)) {
-
-                            $valid_ips[] = $ip_to_check;
-
-                        }
-
-                    }
+                    $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+";
 
                 }
 
-                $valid_ips = array_unique($valid_ips);
-                sort($valid_ips);
-
-                $htaccess .= "
-# Allow css, svg, php and js from the wp-admin directory
-RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
-RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
-RewriteRule . - [L,F]
-
-# Only allow css, svg and index.php from the wp-admin directory unless logged in
-RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
-";
-
-                foreach ($valid_ips as $valid_ip) {
-
-
-                    $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $valid_ip) . "$\"
-RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $valid_ip) . ",\"
-";
-
-
-                }
-
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|svg)$ [NC]
+                $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$\"
+RewriteCond %{REQUEST_FILENAME} !\.(css|svg)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
@@ -559,7 +532,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Allow css and js from the wp-content directory
+# Only allow css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
 RewriteRule . - [L,F]
@@ -567,13 +540,15 @@ RewriteRule . - [L,F]
 # Allow wp-content already dealt with above
 RewriteRule ^wp-content/ - [L]
 
-# Allow wp-json - NEEDED FOR CONTACT FORM 7
+# Allow wp-json
 RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
 
 # Allow existing posts and terms
 ";
 
                 foreach($detected_urls as $url) {
+
+                    $url = urldecode($url);
 
                     $htaccess .= "RewriteCond %{REQUEST_URI} \"!^$url$\"
 ";
@@ -582,7 +557,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
 
         		if (class_exists('woocommerce') ) {
 
-                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^wc-api/\"
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^/wc-api/\"
 ";
 
         		}
@@ -605,6 +580,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
 
                 $htaccess .= "
 RewriteRule . - [L,F]
+
 </IfModule>
 # END Deny All Firewall
 ";
@@ -640,33 +616,7 @@ RewriteRule . - [L,F]
 
 			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
-            $ips = array();
-
-            if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-
-                $ips = array_merge(explode(', ', $_SERVER['HTTP_X_FORWARDED_FOR']), $ips);
-
-            }
-
-            if (isset($_SERVER['REMOTE_ADDR'])) {
-
-                $ips = array_merge(explode(', ', $_SERVER['REMOTE_ADDR']), $ips);
-
-            }
-
-            $ip_has_access = true;
-
-            foreach ($ips as &$ip) {
-
-                if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && strpos($current_htaccess, str_replace('.', '\.', $ip)) === false) {
-
-                    $ip_has_access = false;
-
-                }
-
-            }
-
-            if (!$ip_has_access) {
+            if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['REMOTE_ADDR'])) === false) {
 
                 $htaccess = $this->daf_create_htaccess();
 
