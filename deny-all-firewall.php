@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.1
+ * Version: 1.0.2
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -453,7 +453,7 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . - [L,F]
 
-# Only allow css, svg, php and js from the wp-admin directory
+# Only allow css, images, php and js from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
@@ -463,12 +463,27 @@ RewriteRule . - [L,F]
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 ";
 
+                if (isset($_SERVER['REMOTE_ADDR'])) {
+
+                    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+
+                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
+
+                    } else {
+
+                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
+
+                    }
+
+                }
+
+                $session_ips = array();
+
                 $logged_in_users = get_users(
                     array(
                         'meta_key' => 'session_tokens'
                     )
                 );
-                $session_ips = array();
 
                 foreach ($logged_in_users as $logged_in_user) {
 
@@ -480,11 +495,17 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 
                     }
 
-                }
+                    if (!empty(get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true))) {
 
-                if (isset($_SERVER['REMOTE_ADDR'])) {
+                        $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true);
 
-                    $session_ips[] = $_SERVER['REMOTE_ADDR'];
+                    }
+
+                    if (!empty(get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true))) {
+
+                        $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true);
+
+                    }
 
                 }
 
@@ -493,9 +514,17 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 
                 foreach ($session_ips as $session_ip) {
 
+                    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-                    $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+                        $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
 ";
+
+                    } else {
+
+                        $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+";
+
+                    }
 
                 }
 
@@ -616,7 +645,19 @@ RewriteRule . - [L,F]
 
 			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
-            if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['REMOTE_ADDR'])) === false) {
+            $current_ip_in_htaccess = true;
+
+            if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['HTTP_CF_CONNECTING_IP'])) === false) {
+
+                $current_ip_in_htaccess = false;
+
+            } elseif (isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['REMOTE_ADDR'])) === false) {
+
+                $current_ip_in_htaccess = false;
+
+            }
+
+            if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && $current_ip_in_htaccess === false) {
 
                 $htaccess = $this->daf_create_htaccess();
 

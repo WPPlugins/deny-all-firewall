@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.1
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Changelog ==
 
+= 1.0.2 =
+* /wp-admin/ unblocked for logged in client IP now works with Cloudflare
+
 = 1.0.1 =
 * Bug fixes
 
@@ -35,5 +38,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.0.1 =
-* Bug fixes
+= 1.0.2 =
+* /wp-admin/ unblocked for logged in client IP now works with Cloudflare
