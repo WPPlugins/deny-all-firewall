@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.2
+ * Version: 1.0.3
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -278,6 +278,30 @@ Allow PHP files in the plugin directories to be accessible
 
 		function daf_create_htaccess() {
 
+            $external_ip = get_option('daf_external_ip');
+
+            if (!$external_ip) {
+
+                $external_ip_response = wp_remote_get(plugins_url('remote-addr.php', __FILE__), array('timeout' => 10));
+
+                if (!is_wp_error($external_ip_response) && isset($external_ip_response['code']) && $external_ip_response['code'] == '200') {
+
+                    $external_ip = wp_remote_retrieve_body($external_ip_response);
+
+                    if (!empty($external_ip)) {
+
+                        update_option('daf_external_ip', $external_ip);
+
+                    } else {
+
+                        $external_ip = false;
+
+                    }
+
+                }
+
+            }
+
             $http_url = ((isset($_SERVER['HTTPS']) ? "https" : "http") . '://' . $_SERVER['HTTP_HOST']);
 
             $all_posts = new WP_Query(array(
@@ -434,7 +458,16 @@ RewriteRule . - [L,F]
 
 # Only allow images, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
+";
+
+                if (!$external_ip) {
+
+                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
+";
+
+                }
+
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
 RewriteRule . - [L,F]
 
 # Only allow existing files from the wp-includes directory
@@ -459,94 +492,111 @@ RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 RewriteRule . - [L,F]
 
-# Only allow css, svg and index.php from the wp-admin directory unless logged in or local
+";
+
+                if ($external_ip) {
+
+                    $htaccess .= "# Only allow css, svg and index.php from the wp-admin directory unless logged in or local
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 ";
 
-                if (isset($_SERVER['REMOTE_ADDR'])) {
+                    if (isset($_SERVER['REMOTE_ADDR'])) {
+
+                        if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+
+                            update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
+
+                        } else {
+
+                            update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
+
+                        }
+
+                    }
+
+                    $session_ips = array();
+
+                    $logged_in_users = get_users(
+                        array(
+                            'meta_key' => 'session_tokens'
+                        )
+                    );
+
+                    foreach ($logged_in_users as $logged_in_user) {
+
+                        $session_tokens = get_user_meta($logged_in_user->ID, 'session_tokens', true);
+
+                        foreach ($session_tokens as $session_token) {
+
+                            $session_ips[] = $session_token['ip'];
+
+                        }
+
+                        if (!empty(get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true))) {
+
+                            $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true);
+
+                        }
+
+                        if (!empty(get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true))) {
+
+                            $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true);
+
+                        }
+
+                    }
+
+                    $session_ips = array_unique($session_ips);
+                    sort($session_ips);
+
+                    foreach ($session_ips as $session_ip) {
+
+                        if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+
+                            $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+";
+
+                        } else {
+
+                            $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+    ";
+
+                        }
+
+                    }
 
                     if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
-
-                    } else {
-
-                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
-
-                    }
-
-                }
-
-                $session_ips = array();
-
-                $logged_in_users = get_users(
-                    array(
-                        'meta_key' => 'session_tokens'
-                    )
-                );
-
-                foreach ($logged_in_users as $logged_in_user) {
-
-                    $session_tokens = get_user_meta($logged_in_user->ID, 'session_tokens', true);
-
-                    foreach ($session_tokens as $session_token) {
-
-                        $session_ips[] = $session_token['ip'];
-
-                    }
-
-                    if (!empty(get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true))) {
-
-                        $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true);
-
-                    }
-
-                    if (!empty(get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true))) {
-
-                        $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true);
-
-                    }
-
-                }
-
-                $session_ips = array_unique($session_ips);
-                sort($session_ips);
-
-                foreach ($session_ips as $session_ip) {
-
-                    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-
-                        $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
+                        $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $external_ip) . "$\"
 ";
 
                     } else {
 
-                        $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
-";
+                        $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $external_ip) . "$\"
+    ";
 
                     }
 
-                }
-
-                $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$\"
-RewriteCond %{REQUEST_FILENAME} !\.(css|svg)$ [NC]
+                    $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|svg)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
 RewriteRule . - [L,F]
-";
 
-                if (!get_option('bwpl_slug')) {
-
-                    $htaccess .= "
-# Allow users to login
-RewriteRule ^wp-login\.php - [L]
 ";
 
                 }
 
-                $htaccess .= "
-# Allow the main index.php
+                if (!get_option('bwpl_slug')) {
+
+                    $htaccess .= "# Allow users to login
+RewriteRule ^wp-login\.php - [L]
+
+";
+
+                }
+
+                $htaccess .= "# Allow the main index.php
 RewriteRule ^index\.php$ - [L]
 
 # Allow directories already dealt with above
