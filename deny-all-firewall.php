@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.3
+ * Version: 1.0.4
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -75,6 +75,27 @@ if (!class_exists('daf_class')) {
 
             if ($htaccess) {
 
+
+                $external_ip = get_option('daf_external_ip');
+
+                if ($external_ip) {
+?>
+
+<p><strong>Server's external IP</strong>: <?= $external_ip; ?></p>
+
+<?php
+                } else {
+?>
+
+<p><strong style="color: red;">Your server's external IP address could not be detected so we were unable to create rules to block access to /wp-admin/.</strong></p>
+
+<?php
+                }
+?>
+
+<h3><?= __('Auto Generated .htaccess Rules', 'deny-all-firewall'); ?></h3>
+
+<?php
                 echo '<xmp style="background-color: white; height: 200px; overflow: auto;">'.$htaccess.'</xmp>';
 
 ?>
@@ -96,6 +117,24 @@ if (!class_exists('daf_class')) {
 
 <?php
 
+                if (isset($_GET['daf_inject']) && $_GET['daf_inject'] == 'true') {
+
+                    if ($this->daf_remove_rules()) {
+
+                        if ($this->daf_inject_rules($htaccess)) {
+
+?>
+
+<p><?= __('New .htaccess rules have been injected.', 'deny-all-firewall'); ?></p>
+
+<?php
+
+                        }
+
+                    }
+
+                }
+
 			} else {
 
 ?>
@@ -105,24 +144,6 @@ if (!class_exists('daf_class')) {
 <?php
 
 			}
-
-            if (isset($_GET['daf_inject']) && $_GET['daf_inject'] == 'true') {
-
-                if ($this->daf_remove_rules()) {
-
-                    if ($this->daf_inject_rules($htaccess)) {
-
-?>
-
-<p><?= __('New .htaccess rules have been injected.', 'deny-all-firewall'); ?></p>
-
-<?php
-
-                    }
-
-                }
-
-            }
 
             if (isset($_GET['daf_remove']) && $_GET['daf_remove'] == 'true') {
 
@@ -284,7 +305,7 @@ Allow PHP files in the plugin directories to be accessible
 
                 $external_ip_response = wp_remote_get(plugins_url('remote-addr.php', __FILE__), array('timeout' => 10));
 
-                if (!is_wp_error($external_ip_response) && isset($external_ip_response['code']) && $external_ip_response['code'] == '200') {
+                if (!is_wp_error($external_ip_response) && isset($external_ip_response['response']['code']) && $external_ip_response['response']['code'] == 200) {
 
                     $external_ip = wp_remote_retrieve_body($external_ip_response);
 
@@ -559,7 +580,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
                         } else {
 
                             $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $session_ip) . "$\"
-    ";
+";
 
                         }
 
@@ -573,7 +594,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
                     } else {
 
                         $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $external_ip) . "$\"
-    ";
+";
 
                     }
 
