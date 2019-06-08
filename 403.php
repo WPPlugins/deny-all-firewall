@@ -1,0 +1,46 @@
+<?php
+
+$request_uri = $_SERVER['REQUEST_URI'];
+header($_SERVER['SERVER_PROTOCOL']." 403 Forbidden", true, 403);
+
+?><!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<html><head>
+<title>403 Forbidden</title>
+<style>
+body {
+    font-family: 'Courier New', Courier, monospace;
+    position: absolute;
+    box-sizing: border-box;
+    width: 50%;
+    left: 25%;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 1px dashed black;
+    padding: 1rem 1rem 0 1rem;
+}
+h1, h2, h3, h4, h5, h6 {
+    font-weight: normal;
+}
+hr {
+    border-top: 1px dashed black;
+}
+</style>
+</head><body>
+<h1>Forbidden</h1>
+<p>You don't have permission to access <?= $request_uri; ?> on this server.</p>
+<hr>
+<h2>Why am I seeing this page?</h2>
+<p>This address has been blocked by <a href="https://wordpress.org/plugins/deny-all-firewall/" title="Deny All Firewall">Deny All Firewall</a> plugin for Wordpress by <a href="https://webd.uk" title="webd.uk">webd.uk</a>.</i></p>
+<h2>If you own this site ...</h2>
+<p>If this is your website and this page should not be blocked you can try the following to unblock this page ...</p>
+<ul>
+<li>Sign into your Wordpress dashboard</li>
+<li>Go to "Settings - Deny All Firewall"</li>
+<li>Click "Inject Rules" to regenerate your .htaccess rules</li>
+<li>If that doesn't work, click "Remove Rules" and <a href="https://wordpress.org/support/plugin/deny-all-firewall/" title="Support Forum">contact us on the support forum</a></li>
+</ul>
+</body></html><?php
+
+die();
+
+?>

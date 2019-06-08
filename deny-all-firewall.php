@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.4
+ * Version: 1.0.5
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -71,17 +71,18 @@ if (!class_exists('daf_class')) {
 
 <?php
 
+            delete_option('daf_external_ip');
+
             $htaccess = $this->daf_create_htaccess();
 
             if ($htaccess) {
-
 
                 $external_ip = get_option('daf_external_ip');
 
                 if ($external_ip) {
 ?>
 
-<p><strong>Server's external IP</strong>: <?= $external_ip; ?></p>
+<p><strong>Server external IP range detected</strong>: <?= $external_ip; ?>0/24</p>
 
 <?php
                 } else {
@@ -311,7 +312,19 @@ Allow PHP files in the plugin directories to be accessible
 
                     if (!empty($external_ip)) {
 
-                        update_option('daf_external_ip', $external_ip);
+                        $external_ip_parts = explode('.', $external_ip);
+
+                        if (count($external_ip_parts) > 3) {
+
+                            $external_ip = $external_ip_parts[0].'.'.$external_ip_parts[1].'.'.$external_ip_parts[2].'.';
+
+                            update_option('daf_external_ip', $external_ip);
+
+                        } else {
+
+                            $external_ip = false;
+
+                        }
 
                     } else {
 
@@ -435,7 +448,7 @@ RewriteEngine on
 # Only allow existing files from the theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow files from theme and / or child theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
@@ -448,7 +461,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 
                 }
 
-                $htaccess .= "RewriteRule . - [L,F]
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Allow images, css and js from the theme and / or child theme directory
 ";
@@ -460,25 +473,26 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
                 }
 
                 $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_theme_php_files']) && $options['allow_theme_php_files'] ? '|php' : '') . "|png|svg|ttf|woff|woff2)$ [NC] 
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow images, videos and pdf from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_URI} \"!\.(ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow images, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/403\.php$\" [NC]
 ";
 
                 if (!$external_ip) {
@@ -489,29 +503,29 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
                 }
 
                 $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow gif, css and js from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files or directories from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow css, images, php and js from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 ";
 
@@ -588,12 +602,12 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 
                     if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-                        $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $external_ip) . "$\"
+                        $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"!^" . str_replace('.', '\.', $external_ip) . "\"
 ";
 
                     } else {
 
-                        $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $external_ip) . "$\"
+                        $htaccess .= "RewriteCond %{REMOTE_ADDR} \"!^" . str_replace('.', '\.', $external_ip) . "\"
 ";
 
                     }
@@ -602,7 +616,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 ";
 
@@ -630,12 +644,12 @@ RewriteRule ^wp-includes/ - [L]
 # Only allow existing files from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Allow wp-content already dealt with above
 RewriteRule ^wp-content/ - [L]
@@ -679,7 +693,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
                 }
 
                 $htaccess .= "
-RewriteRule . - [L,F]
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 </IfModule>
 # END Deny All Firewall

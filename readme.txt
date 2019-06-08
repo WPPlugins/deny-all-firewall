@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.1
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Changelog ==
 
+= 1.0.5 =
+* Created a custom 403 page
+
 = 1.0.4 =
 * Display status of server's external IP
 
@@ -44,5 +47,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.0.4 =
-* Display status of server's external IP
+= 1.0.5 =
+* Created a custom 403 page
