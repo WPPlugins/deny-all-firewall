@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.5
+ * Version: 1.0.6
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -493,14 +493,8 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 # Only allow images, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/403\.php$\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
 ";
-
-                if (!$external_ip) {
-
-                    $htaccess .= "RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
-";
-
-                }
 
                 $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
 RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
@@ -631,7 +625,24 @@ RewriteRule ^wp-login\.php - [L]
 
                 }
 
-                $htaccess .= "# Allow the main index.php
+                $htaccess .= "# Allow WP-Cron
+";
+
+                if ($external_ip && isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+
+                    $htaccess .= "RewriteCond %{HTTP:CF-CONNECTING-IP} \"^" . str_replace('.', '\.', $external_ip) . "\"
+";
+
+                } elseif ($external_ip) {
+
+                    $htaccess .= "RewriteCond %{REMOTE_ADDR} \"^" . str_replace('.', '\.', $external_ip) . "\"
+";
+
+                }
+
+                $htaccess .= "RewriteRule ^wp-cron\.php$ - [L]
+
+# Allow the main index.php
 RewriteRule ^index\.php$ - [L]
 
 # Allow directories already dealt with above

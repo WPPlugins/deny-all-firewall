@@ -1,7 +1,24 @@
 <?php
 
-$request_uri = $_SERVER['REQUEST_URI'];
 header($_SERVER['SERVER_PROTOCOL']." 403 Forbidden", true, 403);
+$request_uri = $_SERVER['REQUEST_URI'];
+
+if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+
+    $remote_addr = $_SERVER['HTTP_CF_CONNECTING_IP'];
+
+} else {
+
+    $remote_addr = $_SERVER['REMOTE_ADDR'];
+
+}
+
+$log_entry = json_encode(array(
+    'time' => time(),
+    'remote_addr' => $remote_addr,
+    'request_uri' => $request_uri
+)).PHP_EOL;
+file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND);
 
 ?><!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html><head>
