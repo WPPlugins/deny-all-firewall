@@ -18,7 +18,7 @@ $log_entry = json_encode(array(
     'remote_addr' => $remote_addr,
     'request_uri' => $request_uri
 )).PHP_EOL;
-file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND);
+file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND | LOCK_EX);
 
 ?><!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html><head>

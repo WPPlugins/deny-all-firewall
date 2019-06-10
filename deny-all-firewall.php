@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.6
+ * Version: 1.0.7
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -157,6 +157,84 @@ if (!class_exists('daf_class')) {
 <?php
 
                 }
+
+            }
+
+            if (file_exists(dirname(dirname(__DIR__)).'/403.log')) {
+
+                $log403 = explode("\n", implode('', file(dirname(dirname(__DIR__)).'/403.log')));
+                $log_stats = array();
+                $count_log_entries = 0;
+                $log_started = false;
+
+                foreach ($log403 as $log_entry) {
+
+                    if (isset($log_entry[0]) && $log_entry[0] == '{' && substr($log_entry, -1) == '}') {
+
+                        $log_entry_object = json_decode($log_entry);
+
+                        if (isset($log_entry_object->time) && isset($log_entry_object->remote_addr) && isset($log_entry_object->request_uri)) {
+
+                            $count_log_entries++;
+
+                            if (!$log_started) { $log_started = $log_entry_object->time; }
+
+                            if ((time() - $log_entry_object->time) < 3601) {
+
+                                $log_stats[] = array(
+                                    'time' => $log_entry_object->time,
+                                    'remote_addr' => $log_entry_object->remote_addr,
+                                    'request_uri' => $log_entry_object->request_uri
+                                );
+
+                            }
+
+                        }
+
+                    }
+
+                }
+
+                $last_hour_stats = array_count_values(array_column($log_stats, 'request_uri'));
+                arsort($last_hour_stats);
+                $top_ten_stats = array_slice($last_hour_stats, 0, 20)
+
+?>
+
+<h3>Top 20 Blocked Requests from the Last Hour</h3>
+
+<p>Your logfile contains details of <strong><?= $count_log_entries; ?></strong> blocked requests since <?= date_i18n(get_option('date_format') . ' ' . get_option('time_format'), $log_started); ?>.</p>
+
+<p>That's <strong><?= absint($count_log_entries / ((time() - $log_started) / 3600)) ?> requests</strong> blocked per hour!
+
+<p>Here are the top twenty from the last hour ...</p>
+
+<table>
+<tr>
+<th>Count</th>
+<th>Blocked Request</th>
+</tr>
+
+<?php
+
+                foreach ($top_ten_stats as $key => $value) {
+
+?>
+
+<tr>
+<td><?= $value; ?></td>
+<td><?= $key; ?></td>
+</tr>
+
+<?php
+
+                }
+
+?>
+
+</table>
+
+<?php
 
             }
 
