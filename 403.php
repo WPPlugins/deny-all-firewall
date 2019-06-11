@@ -2,6 +2,7 @@
 
 header($_SERVER['SERVER_PROTOCOL']." 403 Forbidden", true, 403);
 $request_uri = $_SERVER['REQUEST_URI'];
+$script_url = $_SERVER['SCRIPT_URL'];
 
 if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
@@ -16,7 +17,7 @@ if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 $log_entry = json_encode(array(
     'time' => time(),
     'remote_addr' => $remote_addr,
-    'request_uri' => $request_uri
+    'script_url' => $script_url
 )).PHP_EOL;
 file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND | LOCK_EX);
 

@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.7
+ * Version: 1.0.8
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -97,6 +97,7 @@ if (!class_exists('daf_class')) {
 <h3><?= __('Auto Generated .htaccess Rules', 'deny-all-firewall'); ?></h3>
 
 <?php
+
                 echo '<xmp style="background-color: white; height: 200px; overflow: auto;">'.$htaccess.'</xmp>';
 
 ?>
@@ -173,19 +174,31 @@ if (!class_exists('daf_class')) {
 
                         $log_entry_object = json_decode($log_entry);
 
-                        if (isset($log_entry_object->time) && isset($log_entry_object->remote_addr) && isset($log_entry_object->request_uri)) {
+                        if (isset($log_entry_object->time) && isset($log_entry_object->remote_addr) && (isset($log_entry_object->request_uri) || isset($log_entry_object->script_url))) {
 
                             $count_log_entries++;
 
                             if (!$log_started) { $log_started = $log_entry_object->time; }
 
-                            if ((time() - $log_entry_object->time) < 3601) {
+                            if ((time() - $log_entry_object->time) < 86401) {
 
-                                $log_stats[] = array(
-                                    'time' => $log_entry_object->time,
-                                    'remote_addr' => $log_entry_object->remote_addr,
-                                    'request_uri' => $log_entry_object->request_uri
-                                );
+                                if (isset($log_entry_object->request_uri)) {
+
+                                    $log_stats[] = array(
+                                        'time' => $log_entry_object->time,
+                                        'remote_addr' => $log_entry_object->remote_addr,
+                                        'script_url' => $log_entry_object->request_uri
+                                    );
+
+                                } else {
+
+                                    $log_stats[] = array(
+                                        'time' => $log_entry_object->time,
+                                        'remote_addr' => $log_entry_object->remote_addr,
+                                        'script_url' => $log_entry_object->script_url
+                                    );
+
+                                }
 
                             }
 
@@ -195,19 +208,19 @@ if (!class_exists('daf_class')) {
 
                 }
 
-                $last_hour_stats = array_count_values(array_column($log_stats, 'request_uri'));
+                $last_hour_stats = array_count_values(array_column($log_stats, 'script_url'));
                 arsort($last_hour_stats);
-                $top_ten_stats = array_slice($last_hour_stats, 0, 20)
+                $top_ten_stats = array_slice($last_hour_stats, 0, 50)
 
 ?>
 
-<h3>Top 20 Blocked Requests from the Last Hour</h3>
+<h3>Top 50 Blocked Requests in the last 24 Hours</h3>
 
 <p>Your logfile contains details of <strong><?= $count_log_entries; ?></strong> blocked requests since <?= date_i18n(get_option('date_format') . ' ' . get_option('time_format'), $log_started); ?>.</p>
 
 <p>That's <strong><?= absint($count_log_entries / ((time() - $log_started) / 3600)) ?> requests</strong> blocked per hour!
 
-<p>Here are the top twenty from the last hour ...</p>
+<p>Here are the top fifty in the last 24 hours ...</p>
 
 <table>
 <tr>
@@ -607,17 +620,13 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 ";
 
-                    if (isset($_SERVER['REMOTE_ADDR'])) {
+                    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-                        if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
 
-                            update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
+                    } elseif (isset($_SERVER['REMOTE_ADDR'])) {
 
-                        } else {
-
-                            update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
-
-                        }
+                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
 
                     }
 
@@ -642,12 +651,6 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
                         if (!empty(get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true))) {
 
                             $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true);
-
-                        }
-
-                        if (!empty(get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true))) {
-
-                            $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_HTTP_X_FORWARDED_FOR', true);
 
                         }
 
@@ -821,11 +824,11 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
             $current_ip_in_htaccess = true;
 
-            if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['HTTP_CF_CONNECTING_IP'])) === false) {
+            if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['HTTP_CF_CONNECTING_IP']) . '$') === false) {
 
                 $current_ip_in_htaccess = false;
 
-            } elseif (isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, str_replace('.', '\.', $_SERVER['REMOTE_ADDR'])) === false) {
+            } elseif (isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['REMOTE_ADDR']) . '$') === false) {
 
                 $current_ip_in_htaccess = false;
 
