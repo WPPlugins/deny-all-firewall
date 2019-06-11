@@ -2,24 +2,29 @@
 
 header($_SERVER['SERVER_PROTOCOL']." 403 Forbidden", true, 403);
 $request_uri = $_SERVER['REQUEST_URI'];
-$script_url = $_SERVER['SCRIPT_URL'];
 
-if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+if (file_exists(dirname(dirname(__DIR__)).'/ENABLE_403_LOG')) {
 
-    $remote_addr = $_SERVER['HTTP_CF_CONNECTING_IP'];
+    $redirect_url = $_SERVER['REDIRECT_URL'];
 
-} else {
+    if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-    $remote_addr = $_SERVER['REMOTE_ADDR'];
+        $remote_addr = $_SERVER['HTTP_CF_CONNECTING_IP'];
+
+    } else {
+
+        $remote_addr = $_SERVER['REMOTE_ADDR'];
+
+    }
+
+    $log_entry = json_encode(array(
+        'time' => time(),
+        'remote_addr' => $remote_addr,
+        'redirect_url' => $redirect_url
+    )).PHP_EOL;
+    file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND | LOCK_EX);
 
 }
-
-$log_entry = json_encode(array(
-    'time' => time(),
-    'remote_addr' => $remote_addr,
-    'script_url' => $script_url
-)).PHP_EOL;
-file_put_contents(dirname(dirname(__DIR__)).'/403.log', $log_entry, FILE_APPEND | LOCK_EX);
 
 ?><!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html><head>

@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.8
+ * Version: 1.0.9
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -36,7 +36,7 @@ if (!class_exists('daf_class')) {
                 '/xmlrpc.php',
                 '/'
             );
-            add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'));
+            add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'), 10, 2);
 
 		}
 
@@ -161,41 +161,43 @@ if (!class_exists('daf_class')) {
 
             }
 
-            if (file_exists(dirname(dirname(__DIR__)).'/403.log')) {
+            $options = get_option('daf_options');
 
-                $log403 = explode("\n", implode('', file(dirname(dirname(__DIR__)).'/403.log')));
-                $log_stats = array();
-                $count_log_entries = 0;
-                $log_started = false;
+            if (!isset($options['enable_log'])) {
 
-                foreach ($log403 as $log_entry) {
+                if (file_exists(dirname(dirname(__DIR__)).'/ENABLE_403_LOG')) { unlink(dirname(dirname(__DIR__)).'/ENABLE_403_LOG'); }
+                if (file_exists(dirname(dirname(__DIR__)).'/403.log')) { unlink(dirname(dirname(__DIR__)).'/403.log'); }
 
-                    if (isset($log_entry[0]) && $log_entry[0] == '{' && substr($log_entry, -1) == '}') {
+            } else {
 
-                        $log_entry_object = json_decode($log_entry);
+                if (!file_exists(dirname(dirname(__DIR__)).'/ENABLE_403_LOG')) { file_put_contents(dirname(dirname(__DIR__)).'/ENABLE_403_LOG', '', FILE_APPEND); }
 
-                        if (isset($log_entry_object->time) && isset($log_entry_object->remote_addr) && (isset($log_entry_object->request_uri) || isset($log_entry_object->script_url))) {
+                if (file_exists(dirname(dirname(__DIR__)).'/403.log')) {
 
-                            $count_log_entries++;
+                    $log403 = explode("\n", implode('', file(dirname(dirname(__DIR__)).'/403.log')));
+                    $log_stats = array();
+                    $count_log_entries = 0;
+                    $log_started = false;
 
-                            if (!$log_started) { $log_started = $log_entry_object->time; }
+                    foreach ($log403 as $log_entry) {
 
-                            if ((time() - $log_entry_object->time) < 86401) {
+                        if (isset($log_entry[0]) && $log_entry[0] == '{' && substr($log_entry, -1) == '}') {
 
-                                if (isset($log_entry_object->request_uri)) {
+                            $log_entry_object = json_decode($log_entry);
+
+                            if (isset($log_entry_object->time) && isset($log_entry_object->remote_addr) && isset($log_entry_object->redirect_url)) {
+
+                                $count_log_entries++;
+
+                                if (!$log_started) { $log_started = $log_entry_object->time; }
+
+                                if ((time() - $log_entry_object->time) < 86401) {
+
 
                                     $log_stats[] = array(
                                         'time' => $log_entry_object->time,
                                         'remote_addr' => $log_entry_object->remote_addr,
-                                        'script_url' => $log_entry_object->request_uri
-                                    );
-
-                                } else {
-
-                                    $log_stats[] = array(
-                                        'time' => $log_entry_object->time,
-                                        'remote_addr' => $log_entry_object->remote_addr,
-                                        'script_url' => $log_entry_object->script_url
+                                        'redirect_url' => $log_entry_object->redirect_url
                                     );
 
                                 }
@@ -206,11 +208,9 @@ if (!class_exists('daf_class')) {
 
                     }
 
-                }
-
-                $last_hour_stats = array_count_values(array_column($log_stats, 'script_url'));
-                arsort($last_hour_stats);
-                $top_ten_stats = array_slice($last_hour_stats, 0, 50)
+                    $last_hour_stats = array_count_values(array_column($log_stats, 'redirect_url'));
+                    arsort($last_hour_stats);
+                    $top_ten_stats = array_slice($last_hour_stats, 0, 50)
 
 ?>
 
@@ -230,7 +230,7 @@ if (!class_exists('daf_class')) {
 
 <?php
 
-                foreach ($top_ten_stats as $key => $value) {
+                    foreach ($top_ten_stats as $key => $value) {
 
 ?>
 
@@ -241,13 +241,23 @@ if (!class_exists('daf_class')) {
 
 <?php
 
-                }
+                    }
 
 ?>
 
 </table>
 
 <?php
+
+                } else {
+
+?>
+
+<h3>Log file is currently empty</h3>
+
+<?php
+
+                }
 
             }
 
@@ -265,6 +275,13 @@ if (!class_exists('daf_class')) {
                 __('Firewall Options','deny-all-firewall'),
                 array($this, 'daf_firewall_options_text'),
                 'daf_settings_sections'
+            );
+            add_settings_field(
+                'enable_log',
+                __('Enable Log','deny-all-firewall'),
+                array($this, 'daf_enable_log_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
             );
             add_settings_field(
                 'allow_theme_php_files',
@@ -287,6 +304,17 @@ if (!class_exists('daf_class')) {
 
 ?>
 <p><?php _e('These are the options available to configure the firewall ...','deny-all-firewall'); ?></p>
+<?php
+
+        }
+
+        function daf_enable_log_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="enable_log" name="daf_options[enable_log]" type="checkbox" value="1"<?php checked('1', (isset($options['enable_log']) && $this->daf_sanitize_boolean($options['enable_log']))); ?> />
+Enable logging of blocked requests
 <?php
 
         }
@@ -318,6 +346,16 @@ Allow PHP files in the plugin directories to be accessible
         function daf_options_validate($input) {
 
             $options = get_option('daf_options');
+
+            if (isset($input['enable_log'])) {
+
+        	    $options['enable_log'] = $this->daf_sanitize_boolean($input['enable_log']);
+
+            } elseif (isset($options['enable_log'])) {
+
+                unset($options['enable_log']);
+
+            }
 
             if (isset($input['allow_theme_php_files'])) {
 
@@ -389,7 +427,9 @@ Allow PHP files in the plugin directories to be accessible
 
 		}
 
-		function daf_create_htaccess() {
+		function daf_create_htaccess($current_user_id = false) {
+
+            if (!$current_user_id) { $current_user_id = get_current_user_id(); }
 
             $external_ip = get_option('daf_external_ip');
 
@@ -622,11 +662,11 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 
                     if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 
-                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
+                        update_user_meta($current_user_id, 'daf_REMOTE_ADDR', $_SERVER['HTTP_CF_CONNECTING_IP']);
 
                     } elseif (isset($_SERVER['REMOTE_ADDR'])) {
 
-                        update_user_meta(get_current_user_id(), 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
+                        update_user_meta($current_user_id, 'daf_REMOTE_ADDR', $_SERVER['REMOTE_ADDR']);
 
                     }
 
@@ -818,7 +858,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 		}
 
-        function dav_refresh_htaccess_on_login() {
+        function dav_refresh_htaccess_on_login($user_login, $user) {
 
 			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
@@ -836,7 +876,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
             if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && $current_ip_in_htaccess === false) {
 
-                $htaccess = $this->daf_create_htaccess();
+                $htaccess = $this->daf_create_htaccess($user->ID);
 
                 if ($htaccess) {
 
