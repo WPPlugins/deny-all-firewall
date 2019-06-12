@@ -5,7 +5,15 @@ $request_uri = $_SERVER['REQUEST_URI'];
 
 if (file_exists(dirname(dirname(__DIR__)).'/ENABLE_403_LOG')) {
 
-    $redirect_url = $_SERVER['REDIRECT_URL'];
+    if (isset($_SERVER['SCRIPT_URL'])) {
+
+        $redirect_url = $_SERVER['SCRIPT_URL'];
+
+    } else {
+
+        $redirect_url = $_SERVER['REDIRECT_URL'];
+
+    }
 
     if (isset($_SERVER['HTTP_CF_CONNECTING_IP'])) {
 

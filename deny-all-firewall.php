@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.0.9
+ * Version: 1.1.0
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -825,6 +825,13 @@ RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
                 }
 
                 $htaccess .= "
+RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+
+# Block user sniffing
+RewriteCond %{QUERY_STRING} \"^author=\" [OR,NC]
+RewriteCond %{QUERY_STRING} \"&author=\" [NC]
+RewriteRule .* /wp-content/plugins/deny-all-firewall/403\.php [L]
+RewriteCond %{REQUEST_URI} \"^/wp-json/wp/v2/users\" [NC]
 RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 </IfModule>
