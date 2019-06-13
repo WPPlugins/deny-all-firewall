@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.0
+ * Version: 1.1.1
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -114,6 +114,8 @@ if (!class_exists('daf_class')) {
 ?>
 
 <p class="submit"><input type="submit" name="submit" id="submit" class="button button-primary" value="<?php _e('Save Changes','deny-all-firewall'); ?>"></p>
+
+<input type="hidden" name="_wp_http_referer" value="<?= admin_url('options-general.php?page=daf_settings'); ?>" />
 
 </form></div>
 
@@ -637,6 +639,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow gif, css and js from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-includes/js/tinymce/wp-tinymce\.php$\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
 RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
