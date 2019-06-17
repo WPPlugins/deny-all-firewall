@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.1
+ * Version: 1.1.2
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -63,7 +63,7 @@ if (!class_exists('daf_class')) {
 		function daf_settings_page() {
 
 ?>
-
+<div class="wrap">
 <div>
 <h2><?= __('Deny All Firewall', 'deny-all-firewall'); ?></h2>
 
@@ -224,21 +224,31 @@ if (!class_exists('daf_class')) {
 
 <p>Here are the top fifty in the last 24 hours ...</p>
 
-<table>
+<table class="wp-list-table widefat striped">
+<thead>
 <tr>
-<th>Count</th>
+<th></th>
 <th>Blocked Request</th>
+<th>No. Requests</th>
+<th>Notes</th>
 </tr>
-
+</thead>
+<tbody>
 <?php
 
+                    $i = 0;
+
                     foreach ($top_ten_stats as $key => $value) {
+
+                        $i++;
 
 ?>
 
 <tr>
-<td><?= $value; ?></td>
+<td><?= $i; ?>)</td>
 <td><?= $key; ?></td>
+<td><?= $value; ?></td>
+<td><?= $this->daf_check_blocked_request($key); ?></td>
 </tr>
 
 <?php
@@ -246,8 +256,10 @@ if (!class_exists('daf_class')) {
                     }
 
 ?>
-
+</tbody>
 </table>
+
+<p>* We will be adding options soon to allow these to be unblocked</p>
 
 <?php
 
@@ -262,8 +274,82 @@ if (!class_exists('daf_class')) {
                 }
 
             }
-
+?>
+</div>
+<?php
 		}
+
+        function daf_check_blocked_request($request) {
+
+            $notes = '';
+
+            $types_of_request = array(
+                array(
+                    '/robots.txt$/',
+                    'This is likely to be a web crawler trying to find out if it is allowed to index your website in it\'s search engine. Wordpress creates a generic robots.txt file but doing so loads up the entire Wordpress engine and uses up resources so unless you have your own robots.txt file, this should remain blocked.*',
+                    'green'
+                ),
+                array(
+                    '/ads.txt$/',
+                    'This is likely to be a web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.*',
+                    'green'
+                ),
+                array(
+                    '/favicon.ico$/',
+                    'This is likely to be your visitor\'s browser asking for the websites favicon.ico icon. If you haven\'t set your own custom icon, the Wordpress default one will be loaded, so this can remain blocked.*',
+                    'green'
+                ),
+                array(
+                    '/(admin|login)/',
+                    'This is likely to be a hacker looking for your login page. Once found they will then try to brute force your login details to gain access to your site.',
+                    'red'
+                ),
+                array(
+                    '/.(php|php[0-9]{1}|asp)$/',
+                    'This is likely to be a hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
+                    'red'
+                ),
+                array(
+                    '/.php.suspected$/',
+                    'This is likely to be a hacker scanning your site for malicious code that the server has already marked as such.',
+                    'red'
+                ),
+                array(
+                    '/readme.txt$/',
+                    'This is likely to be a hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
+                    'red'
+                ),
+                array(
+                    '/config/',
+                    'This is likely to be a hacker trying to find your site\'s configuration settings which will allow them to gain access to your database.',
+                    'red'
+                ),
+                array(
+                    '/apple-touch-icon(.*).png$/',
+                    'This is likely to be your visitor\'s Apple device looking for an icon. If you haven\'t set your own custom Apple icons then this can remain blocked.*',
+                    'green'
+                ),
+                array(
+                    '/\/feed\//',
+                    'This is an XML or RSS feed.*',
+                    'green'
+                )
+            );
+
+            foreach ($types_of_request as $type_of_request) {
+
+                if (preg_match($type_of_request[0], $request)) {
+
+                    $notes = '<span style="color: ' . $type_of_request[2] . ';">' . $type_of_request[1] . '</span>';
+                    break;
+
+                }
+
+            }
+
+            return $notes;
+
+        }
 
         function daf_register_settings() {
 
@@ -492,6 +578,7 @@ Allow PHP files in the plugin directories to be accessible
                 if (taxonomy_exists($term->taxonomy)) {
 
                     $detected_urls[] = get_term_link($term);
+                    $detected_urls[] = get_term_link($term) . 'page/([0-9]%2B)/';
 
                 }
 
@@ -791,6 +878,9 @@ RewriteRule ^wp-content/ - [L]
 
 # Allow wp-json
 RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
+
+# Allow pages of posts on the homepage
+RewriteCond %{REQUEST_URI} \"!^/page/([0-9]+)/$\"
 
 # Allow existing posts and terms
 ";
