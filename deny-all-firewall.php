@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.2
+ * Version: 1.1.3
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -227,10 +227,10 @@ if (!class_exists('daf_class')) {
 <table class="wp-list-table widefat striped">
 <thead>
 <tr>
-<th></th>
-<th>Blocked Request</th>
-<th>No. Requests</th>
-<th>Notes</th>
+<td class="manage-column column-cb check-column"></td>
+<th class="manage-column column-name column-primary">Blocked Request</th>
+<th class="manage-column column-requests">No. Requests</th>
+<th class="manage-column column-notes">Notes</th>
 </tr>
 </thead>
 <tbody>
@@ -245,10 +245,16 @@ if (!class_exists('daf_class')) {
 ?>
 
 <tr>
-<td><?= $i; ?>)</td>
-<td><?= $key; ?></td>
-<td><?= $value; ?></td>
-<td><?= $this->daf_check_blocked_request($key); ?></td>
+<td class="check-column"><?= $i; ?>)</td>
+<td class="plugin-title column-primary"><?= $key; ?>
+<?php
+
+if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<br /><span style="color: orange;">This file exists!</span>'; }
+
+?>
+</td>
+<td class="column-requests"><?= $value; ?></td>
+<td class="column-notes"><?= $this->daf_check_blocked_request($key); ?></td>
 </tr>
 
 <?php
@@ -315,8 +321,13 @@ if (!class_exists('daf_class')) {
                     'red'
                 ),
                 array(
-                    '/readme.txt$/',
+                    '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt)$/',
                     'This is likely to be a hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
+                    'red'
+                ),
+                array(
+                    '/\/wp-content\/themes\/(.*)\/style.css$/',
+                    'This is likely to be a hacker scanning your site for a particular theme to see if you have a version that can be exploited.',
                     'red'
                 ),
                 array(
@@ -672,6 +683,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow files from theme and / or child theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot.png$\" [NC]
 ";
 
                 foreach ($themes as $theme) {

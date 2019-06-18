@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.1
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,7 +13,7 @@ Blocks access to everything except genuine site content using .htaccess
 == Description ==
 = Deny All Firewall =
 
-This plugin examines your Wordpress installation and allows your to inject rules into your .htaccess file which will completely block access to everything except genuine site content.
+This plugin examines your Wordpress installation and allows you to inject rules into your .htaccess file which completely block access to everything _except_ genuine site content.
 
 This plugin is in its infancy so please contact us through the support forum to let us know about anything that it blocks that it shouldn't do.
 
@@ -26,6 +26,10 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.1.3 =
+* Unblocked inactive theme screenshot.png
+* Show if blocked requests exist in log file
 
 = 1.1.2 =
 * Unblocked paginated taxonomies
@@ -70,5 +74,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.1.2 =
-* Unblocked paginated taxonomies and started adding notes to logged blocked requests
+= 1.1.3 =
+* Unblocked inactive theme screenshot.png, show if blocked requests exist in log file
