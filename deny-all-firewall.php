@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.3
+ * Version: 1.1.4
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -229,8 +229,8 @@ if (!class_exists('daf_class')) {
 <tr>
 <td class="manage-column column-cb check-column"></td>
 <th class="manage-column column-name column-primary">Blocked Request</th>
-<th class="manage-column column-requests">No. Requests</th>
-<th class="manage-column column-notes">Notes</th>
+<th class="manage-column column-total-requests">Total Requests</th>
+<th class="manage-column column-description">Description</th>
 </tr>
 </thead>
 <tbody>
@@ -241,20 +241,30 @@ if (!class_exists('daf_class')) {
                     foreach ($top_ten_stats as $key => $value) {
 
                         $i++;
-
+                        $request_type = $this->daf_check_blocked_request($key);
 ?>
 
 <tr>
 <td class="check-column"><?= $i; ?>)</td>
-<td class="plugin-title column-primary"><?= $key; ?>
-<?php
+<td class="plugin-title column-primary"><?= $key; ?> <?php
 
-if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<br /><span style="color: orange;">This file exists!</span>'; }
+if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<span style="color: orange;">(file exists)</span> '; }
 
-?>
-</td>
-<td class="column-requests"><?= $value; ?></td>
-<td class="column-notes"><?= $this->daf_check_blocked_request($key); ?></td>
+?><span class="daf-unblock button button-small" data-request="<?= esc_html($key); ?>"><?= __('Unblock', 'deny-all-firewall'); ?></span></td>
+<td class="column-total-requests"><?= $value; ?></td>
+<td class="column-description"><?php
+
+                        if (is_array($request_type)) {
+
+                            if ($request_type['suspicious']) { echo '<span style="color: red;">'; }
+
+                            echo $request_type['description'];
+
+                            if ($request_type['suspicious']) { echo '</span>'; }
+
+                        }
+
+?></td>
 </tr>
 
 <?php
@@ -266,6 +276,16 @@ if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<br /><span style="co
 </table>
 
 <p>* We will be adding options soon to allow these to be unblocked</p>
+
+<script type="text/javascript">
+jQuery('.daf-unblock').click(function() {
+    if (jQuery('#whitelist').val() != '') {
+        jQuery('#whitelist').val(jQuery('#whitelist').val() + '\n');
+    }
+    jQuery('#whitelist').val(jQuery('#whitelist').val() + jQuery(this).data('request'));
+    alert(jQuery(this).data('request') + ' added to whitelist. Don\'t forget to "Save Changes" before "Inject Rules".');
+});
+</script>
 
 <?php
 
@@ -287,78 +307,79 @@ if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<br /><span style="co
 
         function daf_check_blocked_request($request) {
 
-            $notes = '';
-
             $types_of_request = array(
                 array(
-                    '/robots.txt$/',
-                    'This is likely to be a web crawler trying to find out if it is allowed to index your website in it\'s search engine. Wordpress creates a generic robots.txt file but doing so loads up the entire Wordpress engine and uses up resources so unless you have your own robots.txt file, this should remain blocked.*',
-                    'green'
+                    'pattern' => '/robots.txt$/',
+                    'description' => 'This is likely to be a web crawler trying to find out if it is allowed to index your website in it\'s search engine. Wordpress creates a generic robots.txt file but doing so loads up the entire Wordpress engine and uses up resources so unless you have your own robots.txt file, this should remain blocked.*',
+                    'suspicious' => false
                 ),
                 array(
-                    '/ads.txt$/',
-                    'This is likely to be a web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.*',
-                    'green'
+                    'pattern' => '/ads.txt$/',
+                    'description' => 'This is likely to be a web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.*',
+                    'suspicious' => false
                 ),
                 array(
-                    '/favicon.ico$/',
-                    'This is likely to be your visitor\'s browser asking for the websites favicon.ico icon. If you haven\'t set your own custom icon, the Wordpress default one will be loaded, so this can remain blocked.*',
-                    'green'
+                    'pattern' => '/favicon.ico$/',
+                    'description' => 'This is likely to be your visitor\'s browser asking for the websites favicon.ico icon. If you haven\'t set your own custom icon, the Wordpress default one will be loaded, so this can remain blocked.*',
+                    'suspicious' => false
                 ),
                 array(
-                    '/(admin|login)/',
-                    'This is likely to be a hacker looking for your login page. Once found they will then try to brute force your login details to gain access to your site.',
-                    'red'
+                    'pattern' => '/(admin|login)/',
+                    'description' => 'This is likely to be a hacker looking for your login page. Once found they will then try to brute force your login details to gain access to your site.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/.(php|php[0-9]{1}|asp)$/',
-                    'This is likely to be a hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
-                    'red'
+                    'pattern' => '/.(php|php[0-9]{1}|asp)$/',
+                    'description' => 'This is likely to be a hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/.php.suspected$/',
-                    'This is likely to be a hacker scanning your site for malicious code that the server has already marked as such.',
-                    'red'
+                    'pattern' => '/.php.suspected$/',
+                    'description' => 'This is likely to be a hacker scanning your site for malicious code that the server has already marked as such.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt)$/',
-                    'This is likely to be a hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
-                    'red'
+                    'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt)$/',
+                    'description' => 'This is likely to be a hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/\/wp-content\/themes\/(.*)\/style.css$/',
-                    'This is likely to be a hacker scanning your site for a particular theme to see if you have a version that can be exploited.',
-                    'red'
+                    'pattern' => '/\/wp-content\/themes\/(.*)\/style.css$/',
+                    'description' => 'This is likely to be a hacker scanning your site for a particular theme to see if you have a version that can be exploited.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/config/',
-                    'This is likely to be a hacker trying to find your site\'s configuration settings which will allow them to gain access to your database.',
-                    'red'
+                    'pattern' => '/config/',
+                    'description' => 'This is likely to be a hacker trying to find your site\'s configuration settings which will allow them to gain access to your database.',
+                    'suspicious' => true
                 ),
                 array(
-                    '/apple-touch-icon(.*).png$/',
-                    'This is likely to be your visitor\'s Apple device looking for an icon. If you haven\'t set your own custom Apple icons then this can remain blocked.*',
-                    'green'
+                    'pattern' => '/apple-touch-icon(.*).png$/',
+                    'description' => 'This is likely to be your visitor\'s Apple device looking for an icon. If you haven\'t set your own custom Apple icons then this can remain blocked.*',
+                    'suspicious' => false
                 ),
                 array(
-                    '/\/feed\//',
-                    'This is an XML or RSS feed.*',
-                    'green'
+                    'pattern' => '/\/feed\//',
+                    'description' => 'This is an XML or RSS feed.*',
+                    'suspicious' => false
                 )
             );
 
             foreach ($types_of_request as $type_of_request) {
 
-                if (preg_match($type_of_request[0], $request)) {
+                if (preg_match($type_of_request['pattern'], $request)) {
 
-                    $notes = '<span style="color: ' . $type_of_request[2] . ';">' . $type_of_request[1] . '</span>';
+                    return array(
+                        'description' => $type_of_request['description'],
+                        'suspicious' => $type_of_request['suspicious']
+                    );
                     break;
 
                 }
 
             }
 
-            return $notes;
+            return false;
 
         }
 
@@ -383,16 +404,9 @@ if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<br /><span style="co
                 'daf_firewall_options'
             );
             add_settings_field(
-                'allow_theme_php_files',
-                __('Theme PHP','deny-all-firewall'),
-                array($this, 'daf_allow_theme_php_files_string'),
-                'daf_settings_sections',
-                'daf_firewall_options'
-            );
-            add_settings_field(
-                'allow_plugin_php_files',
-                __('Plugin PHP','deny-all-firewall'),
-                array($this, 'daf_allow_plugin_php_files_string'),
+                'whitelist',
+                __('Whitelist','deny-all-firewall'),
+                array($this, 'daf_whitelist_string'),
                 'daf_settings_sections',
                 'daf_firewall_options'
             );
@@ -418,26 +432,13 @@ Enable logging of blocked requests
 
         }
 
-        function daf_allow_theme_php_files_string() {
+        function daf_whitelist_string() {
 
             $options = get_option('daf_options');
 
 ?>
-<input id="allow_theme_php_files" name="daf_options[allow_theme_php_files]" type="checkbox" value="1"<?php checked('1', (isset($options['allow_theme_php_files']) && $this->daf_sanitize_boolean($options['allow_theme_php_files']))); ?> />
-Allow PHP files in the active parent and / or child theme directories to be accessible
-<strong>(insecure)</strong>
-<?php
-
-        }
-
-        function daf_allow_plugin_php_files_string() {
-
-            $options = get_option('daf_options');
-
-?>
-<input id="allow_plugin_php_files" name="daf_options[allow_plugin_php_files]" type="checkbox" value="1"<?php checked('1', (isset($options['allow_plugin_php_files']) && $this->daf_sanitize_boolean($options['allow_plugin_php_files']))); ?> />
-Allow PHP files in the plugin directories to be accessible
-<strong>(insecure)</strong>
+<textarea id="whitelist" name="daf_options[whitelist]" type="checkbox" style="width: 100%; height: 200px;"><?= isset($options['whitelist']) ? esc_html($options['whitelist']) : ''; ?></textarea><br />
+Each unblocked request on a new line.
 <?php
 
         }
@@ -456,23 +457,13 @@ Allow PHP files in the plugin directories to be accessible
 
             }
 
-            if (isset($input['allow_theme_php_files'])) {
+            if (isset($input['whitelist']) && $input['whitelist']) {
 
-        	    $options['allow_theme_php_files'] = $this->daf_sanitize_boolean($input['allow_theme_php_files']);
+        	    $options['whitelist'] = sanitize_textarea_field($input['whitelist']);
 
-            } elseif (isset($options['allow_theme_php_files'])) {
+            } elseif (isset($options['whitelist'])) {
 
-                unset($options['allow_theme_php_files']);
-
-            }
-
-            if (isset($input['allow_plugin_php_files'])) {
-
-        	    $options['allow_plugin_php_files'] = $this->daf_sanitize_boolean($input['allow_plugin_php_files']);
-
-            } elseif (isset($options['allow_plugin_php_files'])) {
-
-                unset($options['allow_plugin_php_files']);
+                unset($options['whitelist']);
 
             }
 
@@ -676,20 +667,74 @@ Allow PHP files in the plugin directories to be accessible
 <IfModule mod_rewrite.c>
 RewriteEngine on
 
-# Only allow existing files from the theme directory
+";
+
+                if (isset($options['whitelist']) && $options['whitelist']) {
+
+                    $whitelisted_requests = explode(PHP_EOL, $options['whitelist']);
+
+                    foreach ($whitelisted_requests as $key => $whitelisted_request) {
+
+                        if (substr($whitelisted_request, 0, 1) == '/') {
+
+                            $whitelisted_requests[$key] = trim($whitelisted_request);
+
+                        } else {
+
+                            unset($whitelisted_requests[$key]);
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "# Only allow existing files from the theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow files from theme and / or child theme directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
-RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot.png$\" [NC]
+RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 ";
 
                 foreach ($themes as $theme) {
 
                     $htaccess .= "RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/$theme/\" [NC]
 ";
+
+                }
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
 
                 }
 
@@ -704,23 +749,91 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot.png$\" [NC]
 
                 }
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_theme_php_files']) && $options['allow_theme_php_files'] ? '|php' : '') . "|png|svg|ttf|woff|woff2)$ [NC] 
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC] 
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/uploads\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow images, videos and pdf from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_URI} \"!\.(ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/uploads\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/plugins\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow images, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
@@ -728,31 +841,116 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/403\.php$\"
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
 ";
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js" . (isset($options['allow_plugin_php_files']) && $options['allow_plugin_php_files'] ? '|php' : '') . "|png|svg|ttf|woff||woff2)$ [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\/plugins\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-includes\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow gif, css and js from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-includes/js/tinymce/wp-tinymce\.php$\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-includes\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow existing files or directories from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow css, images, php and js from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 ";
 
@@ -833,7 +1031,24 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 ";
 
@@ -878,12 +1093,46 @@ RewriteRule ^wp-includes/ - [L]
 # Only allow existing files from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Only allow css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
-RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        if (preg_match('/^\/wp-content\//', $whitelisted_request)) {
+
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                        }
+
+                    }
+
+                }
+
+                $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 # Allow wp-content already dealt with above
 RewriteRule ^wp-content/ - [L]
@@ -894,7 +1143,26 @@ RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
 # Allow pages of posts on the homepage
 RewriteCond %{REQUEST_URI} \"!^/page/([0-9]+)/$\"
 
-# Allow existing posts and terms
+";
+
+                if (is_array($whitelisted_requests)) {
+
+                    $htaccess .= "# Allow whitelisted requests
+";
+
+                    foreach ($whitelisted_requests as $whitelisted_request) {
+
+                        $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+";
+
+                    }
+
+                $htaccess .= "
+";
+
+                }
+
+                $htaccess .= "# Allow existing posts and terms
 ";
 
                 foreach($detected_urls as $url) {
