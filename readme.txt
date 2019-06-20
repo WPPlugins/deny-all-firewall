@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,6 +14,8 @@ Blocks access to everything except genuine site content using .htaccess
 = Deny All Firewall =
 
 This plugin examines your Wordpress installation and allows you to inject rules into your .htaccess file which completely block access to everything _except_ genuine site content.
+
+Blocked requests can be logged and unblocked to fine tune your firewall to your specific website.
 
 This plugin is in its infancy so please contact us through the support forum to let us know about anything that it blocks that it shouldn't do.
 
@@ -26,6 +28,9 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.1.5 =
+* Added more whitelisted filetypes to wp-includes, wp-admin and wp-content
 
 = 1.1.4 =
 * Added "Whitelist" / "Unblock" feature
@@ -77,5 +82,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.1.4 =
-* Added "Whitelist" / "Unblock" feature
+= 1.1.5 =
+* Added more whitelisted filetypes to wp-includes, wp-admin and wp-content

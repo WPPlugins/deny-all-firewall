@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.4
+ * Version: 1.1.5
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -230,7 +230,7 @@ if (!class_exists('daf_class')) {
 <td class="manage-column column-cb check-column"></td>
 <th class="manage-column column-name column-primary">Blocked Request</th>
 <th class="manage-column column-total-requests">Total Requests</th>
-<th class="manage-column column-description">Description</th>
+<th class="manage-column column-description">Possible Source</th>
 </tr>
 </thead>
 <tbody>
@@ -275,8 +275,6 @@ if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<span style="color: o
 </tbody>
 </table>
 
-<p>* We will be adding options soon to allow these to be unblocked</p>
-
 <script type="text/javascript">
 jQuery('.daf-unblock').click(function() {
     if (jQuery('#whitelist').val() != '') {
@@ -310,57 +308,57 @@ jQuery('.daf-unblock').click(function() {
             $types_of_request = array(
                 array(
                     'pattern' => '/robots.txt$/',
-                    'description' => 'This is likely to be a web crawler trying to find out if it is allowed to index your website in it\'s search engine. Wordpress creates a generic robots.txt file but doing so loads up the entire Wordpress engine and uses up resources so unless you have your own robots.txt file, this should remain blocked.*',
+                    'description' => 'Web crawler looking to see if it is allowed to index your website in its search engine. Wordpress creates a generic robots.txt file but doing so loads the entire Wordpress engine and uses up resources on your server so unless you have your own robots.txt file, this should remain blocked.',
                     'suspicious' => false
                 ),
                 array(
                     'pattern' => '/ads.txt$/',
-                    'description' => 'This is likely to be a web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.*',
+                    'description' => 'Web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.',
                     'suspicious' => false
                 ),
                 array(
                     'pattern' => '/favicon.ico$/',
-                    'description' => 'This is likely to be your visitor\'s browser asking for the websites favicon.ico icon. If you haven\'t set your own custom icon, the Wordpress default one will be loaded, so this can remain blocked.*',
+                    'description' => 'Visitor\'s browser asking for the website\'s icon. If you haven\'t set your own custom icon, the Wordpress default one will be loaded, so this can remain blocked.',
                     'suspicious' => false
                 ),
                 array(
                     'pattern' => '/(admin|login)/',
-                    'description' => 'This is likely to be a hacker looking for your login page. Once found they will then try to brute force your login details to gain access to your site.',
+                    'description' => 'Hacker looking for your login page. Once found they will then try to brute force your login details to gain access to your site.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/.(php|php[0-9]{1}|asp)$/',
-                    'description' => 'This is likely to be a hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
+                    'description' => 'Hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/.php.suspected$/',
-                    'description' => 'This is likely to be a hacker scanning your site for malicious code that the server has already marked as such.',
+                    'description' => 'Hacker scanning your site for malicious code that has already been marked as suspicious.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt)$/',
-                    'description' => 'This is likely to be a hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
+                    'description' => 'Hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/\/wp-content\/themes\/(.*)\/style.css$/',
-                    'description' => 'This is likely to be a hacker scanning your site for a particular theme to see if you have a version that can be exploited.',
+                    'description' => 'Hacker scanning your site for a particular theme to see if you have a version that can be exploited.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/config/',
-                    'description' => 'This is likely to be a hacker trying to find your site\'s configuration settings which will allow them to gain access to your database.',
+                    'description' => 'Hacker trying to find your site\'s configuration settings which will allow them to gain access to your database.',
                     'suspicious' => true
                 ),
                 array(
                     'pattern' => '/apple-touch-icon(.*).png$/',
-                    'description' => 'This is likely to be your visitor\'s Apple device looking for an icon. If you haven\'t set your own custom Apple icons then this can remain blocked.*',
+                    'description' => 'Visitor\'s Apple device looking for an icon. If you haven\'t set your own custom Apple icons then this can remain blocked.',
                     'suspicious' => false
                 ),
                 array(
-                    'pattern' => '/\/feed\//',
-                    'description' => 'This is an XML or RSS feed.*',
+                    'pattern' => '/\/feed\/$/',
+                    'description' => 'RSS feed.',
                     'suspicious' => false
                 )
             );
@@ -427,7 +425,7 @@ jQuery('.daf-unblock').click(function() {
 
 ?>
 <input id="enable_log" name="daf_options[enable_log]" type="checkbox" value="1"<?php checked('1', (isset($options['enable_log']) && $this->daf_sanitize_boolean($options['enable_log']))); ?> />
-Enable logging of blocked requests
+Enable logging of blocked requests<br />(only turn this on when required, a large log file will slow down this settings page considerably)
 <?php
 
         }
@@ -740,7 +738,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Allow images, css and js from the theme and / or child theme directory
+# Allow fonts, images, css and js from the theme and / or child theme directory
 ";
                 foreach ($themes as $theme) {
 
@@ -749,7 +747,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                 }
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC] 
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC] 
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -791,9 +789,9 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow images, videos and pdf from the uploads directory
+# Only allow documents, images, videos and pdf from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
-RewriteCond %{REQUEST_URI} \"!\.(ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
+RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -883,10 +881,10 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow gif, css and js from the wp-includes directory
+# Only allow css, eot, gif, js, svg, ttf and woff from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-includes/js/tinymce/wp-tinymce\.php$\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js|svg|ttf|woff)$ [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -929,9 +927,9 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow css, images, php and js from the wp-admin directory
+# Only allow css, images, php, png and js from the wp-admin directory
 RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|js)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|png|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 ";
 
