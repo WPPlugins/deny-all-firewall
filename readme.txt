@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,11 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.1.6 =
+* Added more whitelisted filetypes to wp-content
+* Fixed a problem with WooCommerce /checkout/order-received/
+* Made whitelisted requests more secure
 
 = 1.1.5 =
 * Added more whitelisted filetypes to wp-includes, wp-admin and wp-content
@@ -82,5 +87,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.1.5 =
-* Added more whitelisted filetypes to wp-includes, wp-admin and wp-content
+= 1.1.6 =
+* Added more whitelisted filetypes to wp-content, fixed a problem with WooCommerce /checkout/order-received/ and made whitelisted requests more secure

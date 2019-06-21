@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.5
+ * Version: 1.1.6
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -337,7 +337,7 @@ jQuery('.daf-unblock').click(function() {
                     'suspicious' => true
                 ),
                 array(
-                    'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt)$/',
+                    'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt|(.*).css)$/',
                     'description' => 'Hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
                     'suspicious' => true
                 ),
@@ -360,6 +360,16 @@ jQuery('.daf-unblock').click(function() {
                     'pattern' => '/\/feed\/$/',
                     'description' => 'RSS feed.',
                     'suspicious' => false
+                ),
+                array(
+                    'pattern' => '/.sql/',
+                    'description' => 'Hacker trying to download a backup of your database. With this they can extract your user details and hashed passwords.',
+                    'suspicious' => true
+                ),
+                array(
+                    'pattern' => '/.(zip|gz)$/',
+                    'description' => 'Hacker trying to download an archive of your website or database which will allow them to gain access to your site.',
+                    'suspicious' => true
                 )
             );
 
@@ -590,6 +600,7 @@ Each unblocked request on a new line.
 
                 $checkout_page_url = function_exists('wc_get_cart_url') ? wc_get_checkout_url() : $woocommerce->cart->get_checkout_url();
                 $detected_urls[] = $checkout_page_url . 'order-received/';
+                $detected_urls[] = $checkout_page_url . 'order-received/' . urlencode('([0-9]+)') . '/';
                 $detected_urls[] = $checkout_page_url . 'add-payment-method/';
                 $detected_urls[] = $checkout_page_url . 'delete-payment-method/';
                 $detected_urls[] = $checkout_page_url . 'set-default-payment-method/';
@@ -698,7 +709,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -727,7 +738,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                         if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -747,7 +758,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                 }
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC] 
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -756,7 +767,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                         if (preg_match('/^\/wp-content\/themes\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -778,7 +789,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-content\/uploads\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -789,9 +800,9 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow documents, images, videos and pdf from the uploads directory
+# Only allow documents, images, videos, pdf, svg and webmanifest from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
-RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
+RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpeg|jpg|gif|mp4|png|pdf|svg|webmanifest)$\" [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -800,7 +811,7 @@ RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpg|jpeg|gif|mp4|png|pdf)$\" [NC]
 
                         if (preg_match('/^\/wp-content\/uploads\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -822,7 +833,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-content\/plugins\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -833,13 +844,13 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow images, js and css from the plugins directory
+# Only allow images, html, js and css from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/403\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
 ";
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|htm|html|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -848,7 +859,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr
 
                         if (preg_match('/^\/wp-content\/plugins\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -870,7 +881,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-includes\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -893,7 +904,7 @@ RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js|svg|ttf|woff)$ [NC]
 
                         if (preg_match('/^\/wp-includes\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -916,7 +927,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -939,7 +950,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 
                         if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -1037,7 +1048,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
 
                         if (preg_match('/^\/wp-admin\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -1099,7 +1110,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                         if (preg_match('/^\/wp-content\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -1110,9 +1121,9 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow css and js from the wp-content directory
+# Only allow images, css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js)$ [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {
@@ -1121,7 +1132,7 @@ RewriteCond %{REQUEST_FILENAME} !\.(css|js)$ [NC]
 
                         if (preg_match('/^\/wp-content\//', $whitelisted_request)) {
 
-                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                            $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                         }
@@ -1150,7 +1161,7 @@ RewriteCond %{REQUEST_URI} \"!^/page/([0-9]+)/$\"
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
-                        $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "\" [NC] 
+                        $htaccess .= "RewriteCond %{REQUEST_URI} \"!^" . str_replace('.', '\.', $whitelisted_request) . "$\" [NC]
 ";
 
                     }
