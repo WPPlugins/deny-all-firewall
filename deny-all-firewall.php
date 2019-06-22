@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.6
+ * Version: 1.1.7
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -67,15 +67,8 @@ if (!class_exists('daf_class')) {
 <div>
 <h2><?= __('Deny All Firewall', 'deny-all-firewall'); ?></h2>
 
-<p><?= __('Examining your Wordpress site and generating .htaccess rules ...', 'deny-all-firewall'); ?></p>
-
 <?php
 
-            delete_option('daf_external_ip');
-
-            $htaccess = $this->daf_create_htaccess();
-
-            if ($htaccess) {
 
                 $external_ip = get_option('daf_external_ip');
 
@@ -91,19 +84,10 @@ if (!class_exists('daf_class')) {
 <p><strong style="color: red;">Your server's external IP address could not be detected so we were unable to create rules to block access to /wp-admin/.</strong></p>
 
 <?php
+
                 }
-?>
-
-<h3><?= __('Auto Generated .htaccess Rules', 'deny-all-firewall'); ?></h3>
-
-<?php
-
-                echo '<xmp style="background-color: white; height: 200px; overflow: auto;">'.$htaccess.'</xmp>';
 
 ?>
-
-<a class="button" href="?page=daf_settings&amp;daf_inject=true" title="<?= __('Inject Rules', 'deny-all-firewall'); ?>"><?= __('Inject Rules', 'deny-all-firewall'); ?></a>
-<a class="button" href="?page=daf_settings&amp;daf_remove=true" title="<?= __('Remove Rules', 'deny-all-firewall'); ?>"><?= __('Remove Rules', 'deny-all-firewall'); ?></a>
 
 <form action="options.php" method="post">
 <?php
@@ -115,53 +99,9 @@ if (!class_exists('daf_class')) {
 
 <p class="submit"><input type="submit" name="submit" id="submit" class="button button-primary" value="<?php _e('Save Changes','deny-all-firewall'); ?>"></p>
 
-<input type="hidden" name="_wp_http_referer" value="<?= admin_url('options-general.php?page=daf_settings'); ?>" />
-
 </form></div>
 
 <?php
-
-                if (isset($_GET['daf_inject']) && $_GET['daf_inject'] == 'true') {
-
-                    if ($this->daf_remove_rules()) {
-
-                        if ($this->daf_inject_rules($htaccess)) {
-
-?>
-
-<p><?= __('New .htaccess rules have been injected.', 'deny-all-firewall'); ?></p>
-
-<?php
-
-                        }
-
-                    }
-
-                }
-
-			} else {
-
-?>
-
-<p>Nothing found!</p>
-
-<?php
-
-			}
-
-            if (isset($_GET['daf_remove']) && $_GET['daf_remove'] == 'true') {
-
-                if ($this->daf_remove_rules()) {
-
-?>
-
-<p><?= __('htaccess rules have been removed.', 'deny-all-firewall'); ?>.</p>
-
-<?php
-
-                }
-
-            }
 
             $options = get_option('daf_options');
 
@@ -405,6 +345,13 @@ jQuery('.daf-unblock').click(function() {
                 'daf_settings_sections'
             );
             add_settings_field(
+                'enable_firewall',
+                __('Enable Firewall','deny-all-firewall'),
+                array($this, 'daf_enable_firewall_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
+            );
+            add_settings_field(
                 'enable_log',
                 __('Enable Log','deny-all-firewall'),
                 array($this, 'daf_enable_log_string'),
@@ -425,6 +372,17 @@ jQuery('.daf-unblock').click(function() {
 
 ?>
 <p><?php _e('These are the options available to configure the firewall ...','deny-all-firewall'); ?></p>
+<?php
+
+        }
+
+        function daf_enable_firewall_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="enable_firewall" name="daf_options[enable_firewall]" type="radio" value=""<?php checked('1', (!isset($options['enable_firewall']))); ?> /> Firewall Disabled<br />
+<input id="enable_firewall" name="daf_options[enable_firewall]" type="radio" value="1"<?php checked('1', (isset($options['enable_firewall']) && $this->daf_sanitize_boolean($options['enable_firewall']))); ?> /> Firewall Enabled
 <?php
 
         }
@@ -454,6 +412,35 @@ Each unblocked request on a new line.
         function daf_options_validate($input) {
 
             $options = get_option('daf_options');
+
+            if (isset($input['enable_firewall']) && $input['enable_firewall']) {
+
+                delete_option('daf_external_ip');
+                $htaccess = $this->daf_create_htaccess();
+
+                if ($htaccess) {
+
+                    if ($this->daf_remove_rules()) {
+
+                        $this->daf_inject_rules($htaccess);
+
+                    }
+
+    			}
+
+        	    $options['enable_firewall'] = $this->daf_sanitize_boolean($input['enable_firewall']);
+
+            } else {
+
+                $this->daf_remove_rules();
+
+                if (isset($options['enable_firewall'])) {
+
+                    unset($options['enable_firewall']);
+
+                }
+
+            }
 
             if (isset($input['enable_log'])) {
 
@@ -1249,29 +1236,35 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
         function dav_refresh_htaccess_on_login($user_login, $user) {
 
-			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
+            $options = get_option('daf_options');
 
-            $current_ip_in_htaccess = true;
+            if (isset($options['enable_firewall']) && $options['enable_firewall']) {
 
-            if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['HTTP_CF_CONNECTING_IP']) . '$') === false) {
+    			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
-                $current_ip_in_htaccess = false;
+                $current_ip_in_htaccess = true;
 
-            } elseif (isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['REMOTE_ADDR']) . '$') === false) {
+                if (isset($_SERVER['HTTP_CF_CONNECTING_IP']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['HTTP_CF_CONNECTING_IP']) . '$') === false) {
 
-                $current_ip_in_htaccess = false;
+                    $current_ip_in_htaccess = false;
 
-            }
+                } elseif (isset($_SERVER['REMOTE_ADDR']) && strpos($current_htaccess, '^' . str_replace('.', '\.', $_SERVER['REMOTE_ADDR']) . '$') === false) {
 
-            if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && $current_ip_in_htaccess === false) {
+                    $current_ip_in_htaccess = false;
 
-                $htaccess = $this->daf_create_htaccess($user->ID);
+                }
 
-                if ($htaccess) {
+                if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && $current_ip_in_htaccess === false) {
 
-                    if ($this->daf_remove_rules()) {
+                    $htaccess = $this->daf_create_htaccess($user->ID);
 
-                        $this->daf_inject_rules($htaccess);
+                    if ($htaccess) {
+
+                        if ($this->daf_remove_rules()) {
+
+                            $this->daf_inject_rules($htaccess);
+
+                        }
 
                     }
 
