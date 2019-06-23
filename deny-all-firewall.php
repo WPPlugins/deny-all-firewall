@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.7
+ * Version: 1.1.8
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -87,6 +87,24 @@ if (!class_exists('daf_class')) {
 
                 }
 
+                $options = get_option('daf_options');
+
+
+
+    			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
+
+                if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && !isset($options['enable_firewall'])) {
+
+                    $options['enable_firewall'] = true;
+                    update_option('daf_options', $options);
+
+                } elseif (strpos($current_htaccess, '# BEGIN Deny All Firewall') === false && isset($options['enable_firewall'])) {
+
+                    unset($options['enable_firewall']);
+                    update_option('daf_options', $options);
+
+                }
+
 ?>
 
 <form action="options.php" method="post">
@@ -102,8 +120,6 @@ if (!class_exists('daf_class')) {
 </form></div>
 
 <?php
-
-            $options = get_option('daf_options');
 
             if (!isset($options['enable_log'])) {
 
@@ -188,7 +204,7 @@ if (!class_exists('daf_class')) {
 <td class="check-column"><?= $i; ?>)</td>
 <td class="plugin-title column-primary"><?= $key; ?> <?php
 
-if (file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<span style="color: orange;">(file exists)</span> '; }
+if (!preg_match('/\/(.*).(.*)\//', $key) && file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<span style="color: orange;">(file exists)</span> '; }
 
 ?><span class="daf-unblock button button-small" data-request="<?= esc_html($key); ?>"><?= __('Unblock', 'deny-all-firewall'); ?></span></td>
 <td class="column-total-requests"><?= $value; ?></td>
@@ -252,6 +268,11 @@ jQuery('.daf-unblock').click(function() {
                     'suspicious' => false
                 ),
                 array(
+                    'pattern' => '/\/wp-includes\/wlwmanifest.xml$/',
+                    'description' => 'This file tells Windows Live Writer how to talk to wordpress. If you don\'t use Windows Live Writer then we don\'t see why this file shouldn\'t be blocked.',
+                    'suspicious' => false
+                ),
+                array(
                     'pattern' => '/ads.txt$/',
                     'description' => 'Web crawler trying to find your authorised digital sellers. Unless you have your own ads.txt file, this should remain blocked.',
                     'suspicious' => false
@@ -267,7 +288,7 @@ jQuery('.daf-unblock').click(function() {
                     'suspicious' => true
                 ),
                 array(
-                    'pattern' => '/.(php|php[0-9]{1}|asp)$/',
+                    'pattern' => '/.(php|php[0-9]{1}|asp|aspx)$/',
                     'description' => 'Hacker scanning your site for malicious or vulnerable code that they can use to compromise your website.',
                     'suspicious' => true
                 ),
@@ -413,6 +434,26 @@ Each unblocked request on a new line.
 
             $options = get_option('daf_options');
 
+            if (isset($input['enable_log'])) {
+
+        	    $options['enable_log'] = $this->daf_sanitize_boolean($input['enable_log']);
+
+            } elseif (isset($options['enable_log'])) {
+
+                unset($options['enable_log']);
+
+            }
+
+            if (isset($input['whitelist']) && $input['whitelist']) {
+
+        	    $options['whitelist'] = sanitize_textarea_field($input['whitelist']);
+
+            } elseif (isset($options['whitelist'])) {
+
+                unset($options['whitelist']);
+
+            }
+
             if (isset($input['enable_firewall']) && $input['enable_firewall']) {
 
                 delete_option('daf_external_ip');
@@ -439,26 +480,6 @@ Each unblocked request on a new line.
                     unset($options['enable_firewall']);
 
                 }
-
-            }
-
-            if (isset($input['enable_log'])) {
-
-        	    $options['enable_log'] = $this->daf_sanitize_boolean($input['enable_log']);
-
-            } elseif (isset($options['enable_log'])) {
-
-                unset($options['enable_log']);
-
-            }
-
-            if (isset($input['whitelist']) && $input['whitelist']) {
-
-        	    $options['whitelist'] = sanitize_textarea_field($input['whitelist']);
-
-            } elseif (isset($options['whitelist'])) {
-
-                unset($options['whitelist']);
 
             }
 
@@ -1110,7 +1131,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
 # Only allow images, css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js|png)$ [NC]
 ";
 
                 if (is_array($whitelisted_requests)) {

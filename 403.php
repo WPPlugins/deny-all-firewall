@@ -67,8 +67,10 @@ hr {
 <ul>
 <li>Sign into your Wordpress dashboard</li>
 <li>Go to "Settings - Deny All Firewall"</li>
-<li>Click "Inject Rules" to regenerate your .htaccess rules</li>
-<li>If that doesn't work, click "Remove Rules" and <a href="https://wordpress.org/support/plugin/deny-all-firewall/" title="Support Forum">contact us on the support forum</a></li>
+<li>Tick the box "Enable logging of blocked requests" and click "Save Changes"</li>
+<li>Visit this page again and return to "Dashboard - Settings - Deny All Firewall"</li>
+<li>Find the blocked page in the log file, click "Unblock", untick "Enable logging of blocked requests" and then "Save Changes"</li>
+<li>If that doesn't work, select "Firewall Disabled", click "Save Changes" and <a href="https://wordpress.org/support/plugin/deny-all-firewall/" title="Support Forum">contact us on the support forum</a></li>
 </ul>
 </body></html><?php
 
