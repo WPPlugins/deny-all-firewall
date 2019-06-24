@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ This plugin examines your Wordpress installation and allows you to inject rules 
 
 Blocked requests can be logged and unblocked to fine tune your firewall to your specific website.
 
-This plugin is in its infancy so please contact us through the support forum to let us know about anything that it blocks that it shouldn't do.
+Please contact us through the support forum to let us know immediately if the plugin blocks anthing that it shouldn't do!
 
 == Installation ==
 
@@ -28,6 +28,9 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.1.9 =
+*  Minor bug fixes
 
 = 1.1.8 =
 * Updated 403 page
@@ -95,5 +98,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.1.8 =
-* Updated 403 page, updated log file analysis and minor bug fixes
+= 1.1.9 =
+*  Minor bug fixes

@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.8
+ * Version: 1.1.9
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -37,6 +37,7 @@ if (!class_exists('daf_class')) {
                 '/'
             );
             add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'), 10, 2);
+            add_action('update_option_daf_options', array($this, 'dav_refresh_htaccess_on_save_options'), 10, 2);
 
 		}
 
@@ -69,28 +70,8 @@ if (!class_exists('daf_class')) {
 
 <?php
 
-
-                $external_ip = get_option('daf_external_ip');
-
-                if ($external_ip) {
-?>
-
-<p><strong>Server external IP range detected</strong>: <?= $external_ip; ?>0/24</p>
-
-<?php
-                } else {
-?>
-
-<p><strong style="color: red;">Your server's external IP address could not be detected so we were unable to create rules to block access to /wp-admin/.</strong></p>
-
-<?php
-
-                }
-
                 $options = get_option('daf_options');
-
-
-
+                $external_ip = get_option('daf_external_ip');
     			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
                 if (strpos($current_htaccess, '# BEGIN Deny All Firewall') !== false && !isset($options['enable_firewall'])) {
@@ -102,6 +83,15 @@ if (!class_exists('daf_class')) {
 
                     unset($options['enable_firewall']);
                     update_option('daf_options', $options);
+
+                }
+
+                if (isset($options['enable_firewall']) && $options['enable_firewall'] && !$external_ip) {
+?>
+
+<p><strong style="color: red;">Your server's external IP address could not be detected so the plugin was unable to create rules to block access to /wp-admin/.</strong></p>
+
+<?php
 
                 }
 
@@ -414,7 +404,7 @@ jQuery('.daf-unblock').click(function() {
 
 ?>
 <input id="enable_log" name="daf_options[enable_log]" type="checkbox" value="1"<?php checked('1', (isset($options['enable_log']) && $this->daf_sanitize_boolean($options['enable_log']))); ?> />
-Enable logging of blocked requests<br />(only turn this on when required, a large log file will slow down this settings page considerably)
+Enable logging of blocked requests<br />(only turn this on when required, a large log file will eventually slow down this settings page considerably)
 <?php
 
         }
@@ -434,6 +424,22 @@ Each unblocked request on a new line.
 
             $options = get_option('daf_options');
 
+            if (isset($input['enable_firewall']) && $input['enable_firewall']) {
+
+        	    $options['enable_firewall'] = true;
+
+            } else {
+
+                $this->daf_remove_rules();
+
+                if (isset($options['enable_firewall'])) {
+
+                    unset($options['enable_firewall']);
+
+                }
+
+            }
+
             if (isset($input['enable_log'])) {
 
         	    $options['enable_log'] = $this->daf_sanitize_boolean($input['enable_log']);
@@ -451,35 +457,6 @@ Each unblocked request on a new line.
             } elseif (isset($options['whitelist'])) {
 
                 unset($options['whitelist']);
-
-            }
-
-            if (isset($input['enable_firewall']) && $input['enable_firewall']) {
-
-                delete_option('daf_external_ip');
-                $htaccess = $this->daf_create_htaccess();
-
-                if ($htaccess) {
-
-                    if ($this->daf_remove_rules()) {
-
-                        $this->daf_inject_rules($htaccess);
-
-                    }
-
-    			}
-
-        	    $options['enable_firewall'] = $this->daf_sanitize_boolean($input['enable_firewall']);
-
-            } else {
-
-                $this->daf_remove_rules();
-
-                if (isset($options['enable_firewall'])) {
-
-                    unset($options['enable_firewall']);
-
-                }
 
             }
 
@@ -711,7 +688,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/themes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -740,7 +717,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                 }
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -769,7 +746,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
                 $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|jpeg|jpg|js|png|svg|ttf|woff|woff2)$ [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -791,7 +768,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -813,7 +790,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
 RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpeg|jpg|gif|mp4|png|pdf|svg|webmanifest)$\" [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -835,7 +812,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -861,7 +838,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr
                 $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|htm|html|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -883,7 +860,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -906,7 +883,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-includes/js/tinymce/wp-tinymce\.php$\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js|svg|ttf|woff)$ [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -929,7 +906,7 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -952,7 +929,7 @@ RewriteCond %{REQUEST_FILENAME} !\.(css|gif|svg|php|png|js)$ [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/$\" [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -1050,7 +1027,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-admin/index\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -1112,7 +1089,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -1134,7 +1111,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
 RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js|png)$ [NC]
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     foreach ($whitelisted_requests as $whitelisted_request) {
 
@@ -1162,7 +1139,7 @@ RewriteCond %{REQUEST_URI} \"!^/page/([0-9]+)/$\"
 
 ";
 
-                if (is_array($whitelisted_requests)) {
+                if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
 
                     $htaccess .= "# Allow whitelisted requests
 ";
@@ -1290,6 +1267,27 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
                     }
 
                 }
+
+            }
+
+        }
+
+        function dav_refresh_htaccess_on_save_options($old_options, $options) {
+
+            if (isset($options['enable_firewall']) && $options['enable_firewall']) {
+
+                delete_option('daf_external_ip');
+                $htaccess = $this->daf_create_htaccess();
+
+                if ($htaccess) {
+
+                    if ($this->daf_remove_rules()) {
+
+                        $this->daf_inject_rules($htaccess);
+
+                    }
+
+    			}
 
             }
 
