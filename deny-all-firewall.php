@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.1.9
+ * Version: 1.2.0
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -37,7 +37,8 @@ if (!class_exists('daf_class')) {
                 '/'
             );
             add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'), 10, 2);
-            add_action('update_option_daf_options', array($this, 'dav_refresh_htaccess_on_save_options'), 10, 2);
+            add_action('update_option_daf_options', array($this, 'dav_refresh_htaccess_on_update_options'), 10, 2);
+            add_action('add_option_daf_options', array($this, 'dav_refresh_htaccess_on_add_options'), 10, 2);
 
 		}
 
@@ -194,7 +195,19 @@ if (!class_exists('daf_class')) {
 <td class="check-column"><?= $i; ?>)</td>
 <td class="plugin-title column-primary"><?= $key; ?> <?php
 
-if (!preg_match('/\/(.*).(.*)\//', $key) && file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) { echo '<span style="color: orange;">(file exists)</span> '; }
+                        if (!preg_match('/\/(.*)\.(.*)\//', $key) && file_exists($_SERVER['DOCUMENT_ROOT'] . $key)) {
+
+                            if (preg_match('/\/$/', $key)) {
+
+                                echo '<span style="color: orange;">(directory exists)</span> ';
+
+                            } else {
+
+                                echo '<span style="color: orange;">(file exists)</span> ';
+
+                            }
+
+                        }
 
 ?><span class="daf-unblock button button-small" data-request="<?= esc_html($key); ?>"><?= __('Unblock', 'deny-all-firewall'); ?></span></td>
 <td class="column-total-requests"><?= $value; ?></td>
@@ -253,8 +266,13 @@ jQuery('.daf-unblock').click(function() {
 
             $types_of_request = array(
                 array(
-                    'pattern' => '/robots.txt$/',
+                    'pattern' => '/\/robots.txt$/',
                     'description' => 'Web crawler looking to see if it is allowed to index your website in its search engine. Wordpress creates a generic robots.txt file but doing so loads the entire Wordpress engine and uses up resources on your server so unless you have your own robots.txt file, this should remain blocked.',
+                    'suspicious' => false
+                ),
+                array(
+                    'pattern' => '/\/xmlrpc.php$/',
+                    'description' => 'xmlrpc.php allows users to publish posts remotely but it has been abused in the past so if you don\'t use it we recommend that it remains blocked.',
                     'suspicious' => false
                 ),
                 array(
@@ -288,7 +306,7 @@ jQuery('.daf-unblock').click(function() {
                     'suspicious' => true
                 ),
                 array(
-                    'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|LICENSE.txt|(.*).css)$/',
+                    'pattern' => '/\/wp-content\/plugins\/(.*)\/(readme.txt|license.txt|(.*).css)$/i',
                     'description' => 'Hacker scanning your site for a particular plugin to see if you have a version that can be exploited.',
                     'suspicious' => true
                 ),
@@ -320,6 +338,11 @@ jQuery('.daf-unblock').click(function() {
                 array(
                     'pattern' => '/.(zip|gz)$/',
                     'description' => 'Hacker trying to download an archive of your website or database which will allow them to gain access to your site.',
+                    'suspicious' => true
+                ),
+                array(
+                    'pattern' => '/\/.user.ini$/',
+                    'description' => 'Hacker trying to view your .user.ini file.',
                     'suspicious' => true
                 )
             );
@@ -382,7 +405,7 @@ jQuery('.daf-unblock').click(function() {
         function daf_firewall_options_text() {
 
 ?>
-<p><?php _e('These are the options available to configure the firewall ...','deny-all-firewall'); ?></p>
+<p><?php _e('Use these settings to configure the firewall. Please note that until we automate the process, you will need to save these settings <i>whenever you create new content</i> in order to allow it through the firewall.','deny-all-firewall'); ?></p>
 <?php
 
         }
@@ -1272,7 +1295,30 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
         }
 
-        function dav_refresh_htaccess_on_save_options($old_options, $options) {
+        function dav_refresh_htaccess_on_update_options($old_options, $options) {
+
+            if (isset($options['enable_firewall']) && $options['enable_firewall']) {
+
+                delete_option('daf_external_ip');
+                $htaccess = $this->daf_create_htaccess();
+
+                if ($htaccess) {
+
+                    if ($this->daf_remove_rules()) {
+
+                        $this->daf_inject_rules($htaccess);
+
+                    }
+
+    			}
+
+            }
+
+        }
+
+        function dav_refresh_htaccess_on_add_options($option) {
+
+            $options = get_option($option);
 
             if (isset($options['enable_firewall']) && $options['enable_firewall']) {
 

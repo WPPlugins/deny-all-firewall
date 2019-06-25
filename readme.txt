@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.1.9
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,9 +13,11 @@ Blocks access to everything except genuine site content using .htaccess
 == Description ==
 = Deny All Firewall =
 
-This plugin examines your Wordpress installation and allows you to inject rules into your .htaccess file which completely block access to everything _except_ genuine site content.
+This plugin examines your Wordpress installation and injects rules into your .htaccess file which completely block access to everything _except_ genuine site content.
 
 Blocked requests can be logged and unblocked to fine tune your firewall to your specific website.
+
+Currently, new content requires the plugin settings to be saved again in order to allow it through the firewall. We are working to automate this in a future update.
 
 Please contact us through the support forum to let us know immediately if the plugin blocks anthing that it shouldn't do!
 
@@ -29,8 +31,12 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Changelog ==
 
+= 1.2.0 =
+* Updated log file analyses to include existing directory detection
+* Minor bug fix
+
 = 1.1.9 =
-*  Minor bug fixes
+* Minor bug fixes
 
 = 1.1.8 =
 * Updated 403 page
@@ -98,5 +104,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.1.9 =
-*  Minor bug fixes
+= 1.2.0 =
+* Updated log file analyses to include existing directory detection and minor bug fix
