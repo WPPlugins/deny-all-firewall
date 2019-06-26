@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.2.0
+ * Version: 1.2.1
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -810,7 +810,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
 # Only allow documents, images, videos, pdf, svg and webmanifest from the uploads directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/uploads/\" [NC]
-RewriteCond %{REQUEST_URI} \"!\.(doc|docx|ico|jpeg|jpg|gif|mp4|png|pdf|svg|webmanifest)$\" [NC]
+RewriteCond %{REQUEST_URI} \"!\.(bmp|doc|docx|ico|jpeg|jpg|gif|mp4|png|pdf|svg|webmanifest)$\" [NC]
 ";
 
                 if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
@@ -1005,7 +1005,7 @@ RewriteCond %{REQUEST_URI} \"^/wp-admin/\" [NC]
 
                         }
 
-                        if (!empty(get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true))) {
+                        if (get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true)) {
 
                             $session_ips[] = get_user_meta($logged_in_user->ID, 'daf_REMOTE_ADDR', true);
 
@@ -1260,6 +1260,12 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
             $options = get_option('daf_options');
 
             if (isset($options['enable_firewall']) && $options['enable_firewall']) {
+
+                if (!function_exists('get_home_path')) {
+
+                    require_once(ABSPATH . 'wp-admin/includes/file.php');
+
+                }
 
     			$current_htaccess = file_get_contents(get_home_path() . '.htaccess');
 
