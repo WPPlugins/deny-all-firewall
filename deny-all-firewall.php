@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.2.1
+ * Version: 1.2.2
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -483,6 +483,12 @@ Each unblocked request on a new line.
 
             }
 
+            if ($options == get_option('daf_options') && isset($options['enable_firewall']) && $options['enable_firewall']) {
+
+                $this->dav_refresh_htaccess_on_update_options(false, $options);
+
+            }
+
             return $options;
 
         }
@@ -577,8 +583,8 @@ Each unblocked request on a new line.
 
             $all_posts = new WP_Query(array(
                 'post_type'      => 'any',
-                'post_status'    => array('inherit', 'publish'),
-                'posts_per_page' => - 1
+                'post_status'    => array('inherit', 'publish', 'private'),
+                'posts_per_page' => -1
             ));
 
             foreach ($all_posts->posts as $post) {
@@ -683,6 +689,7 @@ Each unblocked request on a new line.
                 $htaccess = "# BEGIN Deny All Firewall
 <IfModule mod_rewrite.c>
 RewriteEngine on
+RewriteBase /
 
 ";
 
@@ -757,7 +764,7 @@ RewriteCond %{REQUEST_URI} \"!^/wp-content/themes/(.*)/screenshot\.png$\" [NC]
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Allow fonts, images, css and js from the theme and / or child theme directory
+# Allow css, fonts, images and js from the theme and / or child theme directory
 ";
                 foreach ($themes as $theme) {
 
@@ -852,13 +859,13 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow images, html, js and css from the plugins directory
+# Only allow css, fonts, html, images and js from the plugins directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/plugins/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/403\.php$\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-content/plugins/deny-all-firewall/remote-addr\.php$\" [NC]
 ";
 
-                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|gif|htm|html|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
+                $htaccess .= "RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|htm|html|jpeg|jpg|js|png|svg|ttf|woff||woff2)$ [NC]
 ";
 
                 if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
@@ -900,10 +907,10 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
                 $htaccess .= "RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
-# Only allow css, eot, gif, js, svg, ttf and woff from the wp-includes directory
+# Only allow css, fonts, gif, js, svg, ttf and woff from the wp-includes directory
 RewriteCond %{REQUEST_URI} \"^/wp-includes/\" [NC]
 RewriteCond %{REQUEST_URI} \"!^/wp-includes/js/tinymce/wp-tinymce\.php$\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js|svg|ttf|woff)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|eot|gif|js|svg|ttf|woff|woff2)$ [NC]
 ";
 
                 if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
@@ -1074,7 +1081,15 @@ RewriteCond %{REQUEST_URI} \"!^/wp-admin/admin-ajax\.php$\" [NC]
                 if (!get_option('bwpl_slug')) {
 
                     $htaccess .= "# Allow users to login
-RewriteRule ^wp-login\.php - [L]
+RewriteRule ^wp-login\.php$ - [L]
+
+";
+
+                } else {
+
+                    $htaccess .= "# Allow users to unlock password protected posts and pages
+RewriteCond %{QUERY_STRING} \"^action=postpass$\"
+RewriteRule ^wp-login\.php$ /" . get_option('bwpl_slug') . "-wp-login\.php [QSA,L]
 
 ";
 
@@ -1153,6 +1168,9 @@ RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js|png)$ [NC]
 
 # Allow wp-content already dealt with above
 RewriteRule ^wp-content/ - [L]
+
+# Allow Google Verification
+RewriteRule ^google[a-f0-9]{16}\.html$ - [L]
 
 # Allow wp-json
 RewriteCond %{REQUEST_URI} \"!^/wp-json/\"
