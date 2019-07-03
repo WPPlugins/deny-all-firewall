@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.2.2
+ * Version: 1.2.3
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -40,7 +40,38 @@ if (!class_exists('daf_class')) {
             add_action('update_option_daf_options', array($this, 'dav_refresh_htaccess_on_update_options'), 10, 2);
             add_action('add_option_daf_options', array($this, 'dav_refresh_htaccess_on_add_options'), 10, 2);
 
+            add_action('save_post', array($this, 'daf_content_changed'));
+            add_action('deleted_post', array($this, 'daf_content_changed'));
+            add_action('edited_term', array($this, 'daf_content_changed'));
+            add_action('delete_term', array($this, 'daf_content_changed'));
+            add_action('created_term', array($this, 'daf_content_changed'));
+            add_action('attachment_updated', array($this, 'daf_content_changed'));
+            add_action('add_attachment', array($this, 'daf_content_changed'));
+
+            $options = get_option('daf_options');
+
+            if (isset($options['enable_firewall']) && $options['enable_firewall'] && get_option('daf_content_changed')) {
+
+                add_action('admin_notices', array($this, 'daf_content_changed_admin_notice'));
+
+            }
+
 		}
+
+        function daf_content_changed_admin_notice() {
+
+?>
+
+<div class="notice notice-warning">
+
+<p><strong>Content Changed</strong><br />
+Deny All Firewall plugin has noticed that your site's content has changed. Please <a href="<?= $this->daf_home_root(); ?>wp-admin/options-general.php?page=daf_settings" title="Deny All Firewall">save your settings</a> again to allow the new content through the firewall.</p>
+
+</div>
+
+<?php
+
+        }
 
 		function daf_add_plugin_settings_link($links) {
 
@@ -1265,6 +1296,8 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 				$f = @fopen(get_home_path() . '.htaccess', 'w');
 				fwrite($f, $htaccess);
 
+                delete_option('daf_content_changed');
+
                 return true;
 
 			}
@@ -1398,6 +1431,16 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
             } else {
 
                     return false;
+
+            }
+
+        }
+
+        function daf_content_changed() {
+
+            if (!get_option('daf_content_changed')) {
+
+                update_option('daf_content_changed', true);
 
             }
 

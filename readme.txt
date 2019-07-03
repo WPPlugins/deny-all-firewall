@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,9 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.2.3 =
+* Notifications shown when site content has changed
 
 = 1.2.2 =
 * Made whitelisted font filetypes consistent
@@ -113,5 +116,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.2.2 =
-* Made whitelisted font filetypes consistent, whitelisted Google verification files and bug fixes
+= 1.2.3 =
+* Notifications shown when site content has changed
