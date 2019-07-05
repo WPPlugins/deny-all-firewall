@@ -1,7 +1,7 @@
 <?php
 /*
  * Plugin Name: Deny All Firewall
- * Version: 1.2.3
+ * Version: 1.2.4
  * Plugin URI: https://webd.uk/deny-all-firewall/
  * Description: Blocks access to everything except genuine site content using .htaccess
  * Author: webd.uk
@@ -36,16 +36,16 @@ if (!class_exists('daf_class')) {
                 '/xmlrpc.php',
                 '/'
             );
-            add_action('wp_login', array($this, 'dav_refresh_htaccess_on_login'), 10, 2);
-            add_action('update_option_daf_options', array($this, 'dav_refresh_htaccess_on_update_options'), 10, 2);
-            add_action('add_option_daf_options', array($this, 'dav_refresh_htaccess_on_add_options'), 10, 2);
+            add_action('wp_login', array($this, 'daf_refresh_htaccess_on_login'), 10, 2);
+            add_action('update_option_daf_options', array($this, 'daf_refresh_htaccess_on_update_options'), 10, 2);
+            add_action('add_option_daf_options', array($this, 'daf_refresh_htaccess_on_add_options'), 10, 2);
 
-            add_action('save_post', array($this, 'daf_content_changed'));
+            add_action('save_post', array($this, 'daf_content_changed'), 10, 3);
             add_action('deleted_post', array($this, 'daf_content_changed'));
-            add_action('edited_term', array($this, 'daf_content_changed'));
-            add_action('delete_term', array($this, 'daf_content_changed'));
-            add_action('created_term', array($this, 'daf_content_changed'));
-            add_action('attachment_updated', array($this, 'daf_content_changed'));
+            add_action('edited_term', array($this, 'daf_content_changed'), 10, 3);
+            add_action('delete_term', array($this, 'daf_content_changed'), 10, 5);
+            add_action('created_term', array($this, 'daf_content_changed'), 10, 3);
+            add_action('attachment_updated', array($this, 'daf_content_changed'), 10, 3);
             add_action('add_attachment', array($this, 'daf_content_changed'));
 
             $options = get_option('daf_options');
@@ -56,20 +56,58 @@ if (!class_exists('daf_class')) {
 
             }
 
+            add_action('daf_refresh', array($this, 'daf_refresh_htaccess_hourly_if_changed_and_firewall_enabled'));
+
 		}
 
+        function daf_content_changed($item_id, $second = false, $third = false, $fourth = false, $fifth = false) {
+
+            if (!get_option('daf_content_changed')) {
+
+                if ($second instanceof WP_Post && isset($second->post_status) && in_array($second->post_status, array('inherit', 'publish', 'private'))) {
+
+                    $permalink = parse_url(get_permalink($second->ID));
+
+                    if ($permalink['path'] != '/') {
+
+                        update_option('daf_content_changed', true);
+
+                    }
+
+                    return;
+
+                } elseif ($second instanceof WP_Post) {
+
+                    return;
+
+                }
+
+                update_option('daf_content_changed', true);
+
+            }
+
+        }
+
         function daf_content_changed_admin_notice() {
+
+            global $pagenow;
+
+            $options = get_option('daf_options');
+
+            if (isset($options['content_changed_notices']) || (isset($_GET['page']) && $pagenow == 'options-general.php' && $_GET['page'] == 'daf_settings')) {
 
 ?>
 
 <div class="notice notice-warning">
 
 <p><strong>Content Changed</strong><br />
-Deny All Firewall plugin has noticed that your site's content has changed. Please <a href="<?= $this->daf_home_root(); ?>wp-admin/options-general.php?page=daf_settings" title="Deny All Firewall">save your settings</a> again to allow the new content through the firewall.</p>
+<a href="<?= $this->daf_home_root(); ?>wp-admin/options-general.php?page=daf_settings" title="Deny All Firewall">Deny All Firewall</a> plugin has noticed that your site's content has changed. Please save your settings again to allow the new content through the firewall.</p>
 
 </div>
 
 <?php
+
+            }
 
         }
 
@@ -430,6 +468,20 @@ jQuery('.daf-unblock').click(function() {
                 'daf_settings_sections',
                 'daf_firewall_options'
             );
+            add_settings_field(
+                'content_changed_notices',
+                __('Content Changed Notices','deny-all-firewall'),
+                array($this, 'daf_content_changed_notices_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
+            );
+            add_settings_field(
+                'enable_auto_update',
+                __('Enable Auto Update','deny-all-firewall'),
+                array($this, 'daf_enable_auto_update_string'),
+                'daf_settings_sections',
+                'daf_firewall_options'
+            );
 
         }
 
@@ -474,6 +526,28 @@ Each unblocked request on a new line.
 
         }
 
+        function daf_content_changed_notices_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="content_changed_notices" name="daf_options[content_changed_notices]" type="checkbox" value="1"<?php checked('1', (isset($options['content_changed_notices']) && $this->daf_sanitize_boolean($options['content_changed_notices']))); ?> />
+Show "Content Changed" notices on all pages<br />(Otherwise they will only be displayed on this page)
+<?php
+
+        }
+
+        function daf_enable_auto_update_string() {
+
+            $options = get_option('daf_options');
+
+?>
+<input id="enable_auto_update" name="daf_options[enable_auto_update]" type="checkbox" value="1"<?php checked('1', (isset($options['enable_auto_update']) && $this->daf_sanitize_boolean($options['enable_auto_update']))); ?> />
+If the plugin has detected content changes and the firewall is active it will automatically refresh the rules every hour
+<?php
+
+        }
+
         function daf_options_validate($input) {
 
             $options = get_option('daf_options');
@@ -514,9 +588,40 @@ Each unblocked request on a new line.
 
             }
 
+            if (isset($input['content_changed_notices'])) {
+
+        	    $options['content_changed_notices'] = $this->daf_sanitize_boolean($input['content_changed_notices']);
+
+            } elseif (isset($options['content_changed_notices'])) {
+
+                unset($options['content_changed_notices']);
+
+            }
+
+            if (isset($input['enable_auto_update'])) {
+
+        	    $options['enable_auto_update'] = $this->daf_sanitize_boolean($input['enable_auto_update']);
+
+                if (!wp_next_scheduled('daf_refresh')) {
+
+                    wp_schedule_event(time()+3600, 'hourly', 'daf_refresh');
+
+                }
+
+            } elseif (isset($options['enable_auto_update'])) {
+
+                unset($options['enable_auto_update']);
+                wp_clear_scheduled_hook('daf_refresh');
+
+            } else {
+
+                wp_clear_scheduled_hook('daf_refresh');
+
+            }
+
             if ($options == get_option('daf_options') && isset($options['enable_firewall']) && $options['enable_firewall']) {
 
-                $this->dav_refresh_htaccess_on_update_options(false, $options);
+                $this->daf_refresh_htaccess_on_update_options(false, $options);
 
             }
 
@@ -1177,7 +1282,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 
 # Only allow images, css and js from the wp-content directory
 RewriteCond %{REQUEST_URI} \"^/wp-content/\" [NC]
-RewriteCond %{REQUEST_FILENAME} !\.(css|jpeg|jpg|js|png)$ [NC]
+RewriteCond %{REQUEST_FILENAME} !\.(css|gif|jpeg|jpg|js|png)$ [NC]
 ";
 
                 if (isset($whitelisted_requests) && is_array($whitelisted_requests)) {
@@ -1306,7 +1411,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
 		}
 
-        function dav_refresh_htaccess_on_login($user_login, $user) {
+        function daf_refresh_htaccess_on_login($user_login, $user) {
 
             $options = get_option('daf_options');
 
@@ -1352,7 +1457,7 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
         }
 
-        function dav_refresh_htaccess_on_update_options($old_options, $options) {
+        function daf_refresh_htaccess_on_update_options($old_options, $options) {
 
             if (isset($options['enable_firewall']) && $options['enable_firewall']) {
 
@@ -1373,13 +1478,35 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
 
         }
 
-        function dav_refresh_htaccess_on_add_options($option) {
+        function daf_refresh_htaccess_on_add_options($option) {
 
             $options = get_option($option);
 
             if (isset($options['enable_firewall']) && $options['enable_firewall']) {
 
                 delete_option('daf_external_ip');
+                $htaccess = $this->daf_create_htaccess();
+
+                if ($htaccess) {
+
+                    if ($this->daf_remove_rules()) {
+
+                        $this->daf_inject_rules($htaccess);
+
+                    }
+
+    			}
+
+            }
+
+        }
+
+        function daf_refresh_htaccess_hourly_if_changed_and_firewall_enabled() {
+
+            $options = get_option('daf_options');
+
+            if (isset($options['enable_firewall']) && $options['enable_firewall'] && get_option('daf_content_changed')) {
+
                 $htaccess = $this->daf_create_htaccess();
 
                 if ($htaccess) {
@@ -1431,16 +1558,6 @@ RewriteRule . /wp-content/plugins/deny-all-firewall/403\.php [L]
             } else {
 
                     return false;
-
-            }
-
-        }
-
-        function daf_content_changed() {
-
-            if (!get_option('daf_content_changed')) {
-
-                update_option('daf_content_changed', true);
 
             }
 

@@ -4,7 +4,7 @@ Donate link:
 Tags: htaccess, firewall, deny from all
 Requires at least: 4.7.0
 Tested up to: 5.2.2
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,9 +15,11 @@ Blocks access to everything except genuine site content using .htaccess
 
 This plugin examines your Wordpress installation and injects rules into your .htaccess file which completely block access to everything _except_ genuine site content.
 
+Doing so reduces load on your server, prevents hackers from scanning your site for exploits and even reduces the carbon footprint of your site! **We estimate that this plugin will reduce the amount of CO2 used by an average Wordpress site by 100Kg per year**!
+
 Blocked requests can be logged and unblocked to fine tune your firewall to your specific website.
 
-Currently, new content requires the plugin settings to be saved again in order to allow it through the firewall. We are working to automate this in a future update.
+The plugin monitors for content changes and there is an option to set it to automatically refresh the firewall rules if changes are detected.
 
 Please contact us through the support forum to let us know immediately if the plugin blocks anything that it shouldn't do!
 
@@ -30,6 +32,11 @@ Easily use this plugin to prevent access to everyting except your site's content
 3) From the Dashboard, select "Deny All Firewall" from the "Settings" menu.
 
 == Changelog ==
+
+= 1.2.4 =
+* Option to automatically refresh the firewall rules if content changes have been detected
+* Option to show content changed notices on all pages or just the settings page
+* Whitelisted .gif in /wp-content/
 
 = 1.2.3 =
 * Notifications shown when site content has changed
@@ -116,5 +123,5 @@ Easily use this plugin to prevent access to everyting except your site's content
 
 == Upgrade Notice ==
 
-= 1.2.3 =
-* Notifications shown when site content has changed
+= 1.2.4 =
+* Options to automatically refresh rules and to show content changed notices, whitelisted .gif in /wp-content/
